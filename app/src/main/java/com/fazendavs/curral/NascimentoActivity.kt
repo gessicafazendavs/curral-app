@@ -44,6 +44,7 @@ class NascimentoActivity : AppCompatActivity() {
 
     private val nascimentos = mutableListOf<NascimentoItem>()
     private lateinit var adapter: NascimentoAdapter
+    private var maePulada = false
 
     private val prefs by lazy { getSharedPreferences("curral", Context.MODE_PRIVATE) }
 
@@ -72,6 +73,12 @@ class NascimentoActivity : AppCompatActivity() {
         b.btnData.setOnClickListener { escolherData() }
         b.btnConfirmar.setOnClickListener { confirmar() }
         b.btnSalvar.setOnClickListener { salvarLote() }
+        b.btnPularMae.setOnClickListener {
+            maePulada = true
+            b.etChipMae.setText("")
+            b.tvStatus.text = "MÃE SEM CHIP (pulada)"
+            b.tvStatus.setTextColor(ContextCompat.getColor(this, R.color.verdeEscuro))
+        }
 
         atualizarData()
         atualizarContador()
@@ -186,6 +193,7 @@ class NascimentoActivity : AppCompatActivity() {
         when {
             chipsCadastrados.contains(digitos) -> {   // ja registrado = MAE (nunca filho)
                 b.etChipMae.setText(digitos)
+                maePulada = false
                 b.tvStatus.text = "CHIP REGISTRADO → MÃE"
                 b.tvStatus.setTextColor(ContextCompat.getColor(this, R.color.verde))
             }
@@ -215,13 +223,13 @@ class NascimentoActivity : AppCompatActivity() {
             b.rbFemea.isChecked -> "femea"
             else -> ""
         }
-        if (chipMae.isBlank()) { toast("Leia o chip da mãe"); return }
+        if (chipMae.isBlank() && !maePulada) { toast("Leia o chip da mãe ou toque PULAR"); return }
         if (chipFilho.isBlank()) { toast("Leia o chip do filho"); return }
         // O FILHO só pode ser chip novo (ou que já deu saída). Chip registrado NÃO pode ser filho.
         if (chipsCadastrados.isNotEmpty() && chipsCadastrados.contains(chipFilho)) {
             toast("⚠ CHIP DO FILHO JÁ REGISTRADO — use um chip novo"); return
         }
-        if (chipMae == chipFilho) { toast("Mãe e filho não podem ter o mesmo chip"); return }
+        if (chipMae.isNotBlank() && chipMae == chipFilho) { toast("Mãe e filho não podem ter o mesmo chip"); return }
         if ((peso.replace(",", ".").toDoubleOrNull() ?: 0.0) <= 0.0) { toast("Digite o peso do bezerro"); return }
         if (sexo.isBlank()) { toast("Selecione Macho ou Fêmea"); return }
         if (nascimentos.any { it.chipFilho == chipFilho }) { toast("Esse filho já está no lote"); return }
@@ -233,6 +241,7 @@ class NascimentoActivity : AppCompatActivity() {
         beep()
 
         // Limpa os campos pro proximo bezerro
+        maePulada = false
         b.etChipMae.setText(""); b.etChipFilho.setText(""); b.etPeso.setText("")
         b.rgSexo.clearCheck()
     }

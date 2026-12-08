@@ -86,16 +86,33 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="Chip da MÃE (já cadastrada)"
+            android:text="Chip da MÃE (opcional)"
             android:textStyle="bold" />
 
-        <EditText
-            android:id="@+id/etChipMae"
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:hint="lido pelo bastão"
-            android:inputType="number"
-            android:textSize="17sp" />
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+
+            <EditText
+                android:id="@+id/etChipMae"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:hint="lido pelo bastão"
+                android:inputType="number"
+                android:textSize="17sp" />
+
+            <Button
+                android:id="@+id/btnPularMae"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:text="PULAR"
+                android:textColor="#FFFFFF"
+                android:backgroundTint="#546E7A" />
+        </LinearLayout>
 
         <TextView
             android:layout_width="match_parent"

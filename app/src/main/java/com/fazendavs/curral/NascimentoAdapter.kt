@@ -37,7 +37,8 @@ class NascimentoAdapter(
     override fun onBindViewHolder(holder: VH, position: Int) {
         val n = itens[position]
         holder.tvOrdem.text = (position + 1).toString()
-        holder.tvInfo.text = "MÃE ${n.chipMae} • FILHO ${n.chipFilho} • ${n.peso}kg • ${n.sexo.uppercase()}"
+        val mae = if (n.chipMae.isBlank()) "sem chip" else n.chipMae
+        holder.tvInfo.text = "MÃE $mae • FILHO ${n.chipFilho} • ${n.peso}kg • ${n.sexo.uppercase()}"
         holder.btnRemover.setOnClickListener {
             val pos = holder.bindingAdapterPosition
             if (pos != RecyclerView.NO_POSITION) onRemover(pos)
