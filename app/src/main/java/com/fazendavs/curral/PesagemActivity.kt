@@ -107,14 +107,18 @@ class PesagemActivity : AppCompatActivity() {
             runOnUiThread { chipsCadastrados.clear(); chipsCadastrados.addAll(novos) }
         }
 
-        // Tenta conectar o bastao e a balanca automaticamente (sem pegar o mesmo aparelho)
-        val balAddr = prefs.getString("balancaAddr", "") ?: ""
-        val bastAddr = prefs.getString("bastaoAddr", "") ?: ""
-        spp = Bt.autoConectar(this, btAdapter, prefs, ::onLinha, ::onStatus, excluirAddr = balAddr)
+        // Tenta conectar o bastao e a balanca automaticamente (cada um no seu aparelho)
+        // Bastao = AT05/RFID ; Balanca = EASY/Açores-HD. Um nunca pega o aparelho do outro.
+        spp = Bt.autoConectar(
+            this, btAdapter, prefs, ::onLinha, ::onStatus,
+            evitarNomes = listOf("EASY", "AÇORES", "ACORES")
+        )
         sppBalanca = Bt.autoConectar(
             this, btAdapter, prefs, ::onBalancaLinha, ::onBalancaStatus,
-            addrKey = "balancaAddr", nomesMatch = listOf(), fallbackUnico = false,
-            excluirAddr = bastAddr
+            addrKey = "balancaAddr",
+            nomesMatch = listOf("EASY", "AÇORES", "ACORES", "HD EASY"),
+            fallbackUnico = false,
+            evitarNomes = listOf("AT05", "RFID")
         )
     }
 

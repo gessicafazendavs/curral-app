@@ -21,7 +21,8 @@ object Bt {
         addrKey: String = "bastaoAddr",
         nomesMatch: List<String> = listOf("AT05", "RFID"),
         fallbackUnico: Boolean = true,
-        excluirAddr: String = ""
+        excluirAddr: String = "",
+        evitarNomes: List<String> = emptyList()
     ): BtSpp? {
         if (ad == null || !ad.isEnabled) return null
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
@@ -31,6 +32,9 @@ object Bt {
         var pareados = try { ad.bondedDevices.toList() } catch (e: Exception) { return null }
         // Nao deixa o bastao e a balanca pegarem o mesmo aparelho
         if (excluirAddr.isNotBlank()) pareados = pareados.filter { it.address != excluirAddr }
+        // Nunca pega um aparelho que e claramente do outro (bastao nao pega a balanca, e vice-versa)
+        if (evitarNomes.isNotEmpty())
+            pareados = pareados.filter { d -> evitarNomes.none { (d.name ?: "").contains(it, true) } }
         if (pareados.isEmpty()) return null
 
         val salvo = prefs.getString(addrKey, "") ?: ""
@@ -38,6 +42,9 @@ object Bt {
             ?: nomesMatch.firstNotNullOfOrNull { nm -> pareados.firstOrNull { (it.name ?: "").contains(nm, true) } }
             ?: if (fallbackUnico && pareados.size == 1) pareados[0] else null
         if (alvo == null) return null
+
+        // Conserta o endereco salvo se estava apontando pro aparelho errado
+        if (alvo.address != salvo) prefs.edit().putString(addrKey, alvo.address).apply()
 
         val spp = BtSpp(ad, onLinha, onStatus)
         spp.connect(alvo)
