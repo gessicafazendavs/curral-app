@@ -2,6 +2,7 @@ package com.fazendavs.curral
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.DatePickerDialog
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothManager
 import android.content.Context
@@ -26,6 +27,7 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
@@ -41,6 +43,9 @@ class PesagemActivity : AppCompatActivity() {
 
     private var ultimoChip = ""
     private var ultimoChipMs = 0L
+
+    private val cal = Calendar.getInstance()
+    private var tipo = "pesagem"
 
     private val prefs by lazy { getSharedPreferences("curral", Context.MODE_PRIVATE) }
 
@@ -69,7 +74,27 @@ class PesagemActivity : AppCompatActivity() {
         b.btnFechar.setOnClickListener { fecharLote() }
         b.btnConfig.setOnClickListener { abrirConfig() }
 
+        // Titulo e tipo da operacao (Entrada, Saida, Pesagem, Contagem...)
+        intent.getStringExtra("titulo")?.let { b.tvTitulo.text = it }
+        tipo = intent.getStringExtra("tipo") ?: "pesagem"
+
+        // Data do dia, com opcao de mudar
+        atualizarData()
+        b.btnData.setOnClickListener { escolherData() }
+
         atualizarContador()
+    }
+
+    private fun atualizarData() {
+        b.btnData.text = SimpleDateFormat("dd/MM/yyyy", Locale("pt", "BR")).format(cal.time)
+    }
+
+    private fun escolherData() {
+        DatePickerDialog(
+            this,
+            { _, y, m, d -> cal.set(y, m, d); atualizarData() },
+            cal.get(Calendar.YEAR), cal.get(Calendar.MONTH), cal.get(Calendar.DAY_OF_MONTH)
+        ).show()
     }
 
     // ---------- Conexao ----------
@@ -192,7 +217,9 @@ class PesagemActivity : AppCompatActivity() {
 
         val body = JSONObject()
         body.put("fazenda", fazenda)
-        body.put("data", SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).format(Date()))
+        body.put("tipo", tipo)
+        body.put("data", SimpleDateFormat("yyyy-MM-dd", Locale.US).format(cal.time))
+        body.put("registradoEm", SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).format(Date()))
         val arr = JSONArray()
         for (a in animais) {
             val o = JSONObject()

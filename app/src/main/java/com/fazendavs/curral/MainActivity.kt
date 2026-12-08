@@ -14,14 +14,13 @@ class MainActivity : AppCompatActivity() {
         b = ActivityMainBinding.inflate(layoutInflater)
         setContentView(b.root)
 
-        b.btnEntrada.setOnClickListener { emBreve("Entrada") }
-        b.btnSaida.setOnClickListener { emBreve("Saída") }
+        b.btnEntrada.setOnClickListener { pesagem("Entrada", "entrada") }
+        b.btnSaida.setOnClickListener { pesagem("Saída", "saida") }
         b.btnNascimento.setOnClickListener { emBreve("Nascimento") }
-        b.btnPesagem.setOnClickListener {
-            startActivity(Intent(this, PesagemActivity::class.java))
-        }
+        b.btnPesagem.setOnClickListener { pesagem("Pesagem de rotina", "pesagem") }
         b.btnConfinamento.setOnClickListener { emBreve("Confinamento") }
-        b.btnContagem.setOnClickListener { emBreve("Contagem geral (INDEA)") }
+        b.btnIatf.setOnClickListener { emBreve("IATF") }
+        b.btnContagem.setOnClickListener { pesagem("Contagem geral (INDEA)", "contagem") }
 
         try {
             b.tvVersao.text = "v" + packageManager.getPackageInfo(packageName, 0).versionName
@@ -29,6 +28,14 @@ class MainActivity : AppCompatActivity() {
 
         // Ao abrir, verifica se tem versao nova do app
         Updater.check(this)
+    }
+
+    private fun pesagem(titulo: String, tipo: String) {
+        startActivity(
+            Intent(this, PesagemActivity::class.java)
+                .putExtra("titulo", titulo)
+                .putExtra("tipo", tipo)
+        )
     }
 
     private fun emBreve(titulo: String) {
