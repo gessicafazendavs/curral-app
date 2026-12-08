@@ -92,6 +92,16 @@
             android:text="Limpar" />
     </LinearLayout>
 
+    <TextView
+        android:id="@+id/tvPesoResumo"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:text="PESO TOTAL: 0 kg   •   MÉDIO: 0 kg"
+        android:textSize="15sp"
+        android:textStyle="bold"
+        android:textColor="@color/verdeEscuro" />
+
     <View
         android:layout_width="match_parent"
         android:layout_height="1dp"

@@ -12,7 +12,8 @@ import androidx.recyclerview.widget.RecyclerView
 
 class AnimalAdapter(
     private val itens: MutableList<Animal>,
-    private val onRemover: (Int) -> Unit
+    private val onRemover: (Int) -> Unit,
+    private val onPesoChange: () -> Unit = {}
 ) : RecyclerView.Adapter<AnimalAdapter.VH>() {
 
     class VH(v: View) : RecyclerView.ViewHolder(v) {
@@ -43,6 +44,7 @@ class AnimalAdapter(
                 val pos = holder.bindingAdapterPosition
                 if (pos != RecyclerView.NO_POSITION) {
                     itens[pos].peso = s?.toString() ?: ""
+                    onPesoChange()
                 }
             }
             override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}

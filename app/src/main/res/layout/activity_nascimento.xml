@@ -177,6 +177,16 @@
             android:textStyle="bold"
             android:textColor="@color/verdeEscuro" />
 
+        <TextView
+            android:id="@+id/tvPesoResumo"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:text="PESO TOTAL: 0 kg   •   MÉDIO: 0 kg"
+            android:textSize="15sp"
+            android:textStyle="bold"
+            android:textColor="@color/verdeEscuro" />
+
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/rvNascimentos"
             android:layout_width="match_parent"

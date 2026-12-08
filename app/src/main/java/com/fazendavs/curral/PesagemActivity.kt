@@ -62,7 +62,7 @@ class PesagemActivity : AppCompatActivity() {
         b = ActivityPesagemBinding.inflate(layoutInflater)
         setContentView(b.root)
 
-        adapter = AnimalAdapter(animais) { pos -> removerAnimal(pos) }
+        adapter = AnimalAdapter(animais, { pos -> removerAnimal(pos) }, { atualizarResumoPeso() })
         b.rvAnimais.layoutManager = LinearLayoutManager(this)
         b.rvAnimais.adapter = adapter
 
@@ -194,7 +194,22 @@ class PesagemActivity : AppCompatActivity() {
 
     private fun atualizarContador() {
         b.tvContador.text = "Animais: ${animais.size}"
+        atualizarResumoPeso()
     }
+
+    private fun atualizarResumoPeso() {
+        var total = 0.0; var n = 0
+        for (a in animais) {
+            val p = a.peso.replace(",", ".").toDoubleOrNull()
+            if (p != null && p > 0) { total += p; n++ }
+        }
+        val media = if (n > 0) total / n else 0.0
+        b.tvPesoResumo.text = "PESO TOTAL: ${fmtKg(total)} kg   •   MÉDIO: ${fmtKg(media)} kg"
+    }
+
+    private fun fmtKg(v: Double) =
+        if (v == Math.floor(v)) v.toLong().toString()
+        else String.format(Locale("pt", "BR"), "%.1f", v)
 
     private fun fecharLote() {
         if (animais.isEmpty()) { toast("Nenhum animal no lote"); return }

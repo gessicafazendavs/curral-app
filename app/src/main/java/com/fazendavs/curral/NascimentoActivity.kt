@@ -82,6 +82,14 @@ class NascimentoActivity : AppCompatActivity() {
 
     private fun atualizarContador() {
         b.tvContador.text = "NASCIMENTOS: ${nascimentos.size}"
+        var total = 0.0; var n = 0
+        for (x in nascimentos) {
+            val p = x.peso.replace(",", ".").toDoubleOrNull()
+            if (p != null && p > 0) { total += p; n++ }
+        }
+        val media = if (n > 0) total / n else 0.0
+        val fmt = { v: Double -> if (v == Math.floor(v)) v.toLong().toString() else String.format(Locale("pt", "BR"), "%.1f", v) }
+        b.tvPesoResumo.text = "PESO TOTAL: ${fmt(total)} kg   •   MÉDIO: ${fmt(media)} kg"
     }
 
     private fun removerNascimento(pos: Int) {
