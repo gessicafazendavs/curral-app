@@ -16,7 +16,9 @@ class MainActivity : AppCompatActivity() {
 
         b.btnEntrada.setOnClickListener { pesagem("Entrada", "entrada") }
         b.btnSaida.setOnClickListener { pesagem("Saída", "saida") }
-        b.btnNascimento.setOnClickListener { emBreve("Nascimento") }
+        b.btnNascimento.setOnClickListener {
+            startActivity(Intent(this, NascimentoActivity::class.java))
+        }
         b.btnPesagem.setOnClickListener { pesagem("Pesagem de rotina", "pesagem") }
         b.btnConfinamento.setOnClickListener { emBreve("Confinamento") }
         b.btnIatf.setOnClickListener { emBreve("IATF") }
