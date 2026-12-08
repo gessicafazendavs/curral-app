@@ -204,6 +204,7 @@ class PesagemActivity : AppCompatActivity() {
             toast("Preencha o peso de todos antes de enviar ($semPeso sem peso)")
             return
         }
+        if (!Sync.temToken(this)) { abrirConfig(); toast("CONFIGURE O TOKEN DE SINCRONIZAÇÃO"); return }
         AlertDialog.Builder(this)
             .setTitle("Fechar lote")
             .setMessage("Enviar ${animais.size} animais?")
@@ -212,13 +213,7 @@ class PesagemActivity : AppCompatActivity() {
     }
 
     private fun enviar() {
-        val url = prefs.getString("url", "") ?: ""
-        if (url.isBlank()) { abrirConfig(); toast("Configure o endereço do sistema"); return }
-        val fazenda = prefs.getString("fazenda", "") ?: ""
-        val token = prefs.getString("token", "") ?: ""
-
         val body = JSONObject()
-        body.put("fazenda", fazenda)
         body.put("tipo", tipo)
         body.put("data", SimpleDateFormat("yyyy-MM-dd", Locale.US).format(cal.time))
         body.put("registradoEm", SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).format(Date()))
@@ -233,18 +228,15 @@ class PesagemActivity : AppCompatActivity() {
 
         b.btnFechar.isEnabled = false
         b.tvStatus.text = "Enviando lote..."
-        Thread {
-            val ok = postJson(url, token, body.toString())
-            runOnUiThread {
-                b.btnFechar.isEnabled = true
-                if (ok) {
-                    toast("Lote enviado!")
-                    animais.clear(); adapter.notifyDataSetChanged(); atualizarContador()
-                } else {
-                    toast("Falha ao enviar. O lote continua salvo, tente de novo.")
-                }
+        Sync.enviarManejo(this, body) { ok ->
+            b.btnFechar.isEnabled = true
+            if (ok) {
+                toast("Lote enviado!")
+                animais.clear(); adapter.notifyDataSetChanged(); atualizarContador()
+            } else {
+                toast("Falha ao enviar. O lote continua salvo, tente de novo.")
             }
-        }.start()
+        }
     }
 
     private fun postJson(urlStr: String, token: String, json: String): Boolean {
@@ -283,7 +275,7 @@ class PesagemActivity : AppCompatActivity() {
             setText(prefs.getString("fazenda", ""))
         }
         val etToken = EditText(this).apply {
-            hint = "Token (opcional)"
+            hint = "Token de sincronização"
             setText(prefs.getString("token", ""))
         }
         container.addView(etUrl); container.addView(etFazenda); container.addView(etToken)

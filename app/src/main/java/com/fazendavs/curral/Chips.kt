@@ -15,29 +15,34 @@ object Chips {
 
     fun atualizar(ctx: Context, aoTerminar: ((Set<String>) -> Unit)? = null) {
         val prefs = ctx.getSharedPreferences("curral", Context.MODE_PRIVATE)
-        val url = (prefs.getString("chipsUrl", "") ?: "").ifBlank { PADRAO }
-        if (url.isBlank()) return
+        val gadoUrl = (prefs.getString("chipsUrl", "") ?: "").ifBlank { PADRAO }
         Thread {
-            try {
-                val conn = (URL(url).openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 10000; readTimeout = 10000
-                }
-                if (conn.responseCode in 200..299) {
-                    val resp = conn.inputStream.bufferedReader().use { it.readText() }
-                    val arr = JSONArray(resp)
-                    val novos = HashSet<String>()
-                    for (i in 0 until arr.length()) {
-                        val c = arr.get(i)
-                        val chip = if (c is JSONObject) c.optString("chip") else c.toString()
-                        if (chip.isNotBlank()) novos.add(chip)
+            val novos = HashSet<String>()
+            // 1) Chips do sistema Gado (fazenda-vs) — sem token
+            if (gadoUrl.isNotBlank()) {
+                try {
+                    val conn = (URL(gadoUrl).openConnection() as HttpURLConnection).apply {
+                        connectTimeout = 10000; readTimeout = 10000
+                    }
+                    if (conn.responseCode in 200..299) {
+                        val resp = conn.inputStream.bufferedReader().use { it.readText() }
+                        val arr = JSONArray(resp)
+                        for (i in 0 until arr.length()) {
+                            val c = arr.get(i)
+                            val chip = if (c is JSONObject) c.optString("chip") else c.toString()
+                            if (chip.isNotBlank()) novos.add(chip)
+                        }
                     }
                     conn.disconnect()
-                    if (novos.isNotEmpty()) {
-                        prefs.edit().putString("chipsCache", novos.joinToString(",")).apply()
-                        aoTerminar?.invoke(novos)
-                    }
-                } else conn.disconnect()
-            } catch (_: Exception) { }
+                } catch (_: Exception) { }
+            }
+            // 2) Chips cadastrados pelo app (curral-sync)
+            try { novos.addAll(Sync.chipsDoServidorSync(ctx)) } catch (_: Exception) { }
+
+            if (novos.isNotEmpty()) {
+                prefs.edit().putString("chipsCache", novos.joinToString(",")).apply()
+                aoTerminar?.invoke(novos)
+            }
         }.start()
     }
 }

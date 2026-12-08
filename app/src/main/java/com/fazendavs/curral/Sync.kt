@@ -44,6 +44,30 @@ object Sync {
         }.start()
     }
 
+    /** Chips cadastrados pelo app no servidor (entradas ativas). Chamar DE DENTRO de uma thread. */
+    fun chipsDoServidorSync(ctx: Context): Set<String> {
+        val set = HashSet<String>()
+        try {
+            val tk = token(ctx)
+            if (tk.isBlank()) return set
+            val f = URLEncoder.encode(fazenda(ctx), "UTF-8")
+            val conn = (URL(baseUrl(ctx) + "/chips?fazenda=" + f)
+                .openConnection() as HttpURLConnection).apply {
+                connectTimeout = 12000; readTimeout = 12000
+                setRequestProperty("Authorization", "Bearer " + tk)
+            }
+            if (conn.responseCode in 200..299) {
+                val resp = conn.inputStream.bufferedReader().use { it.readText() }
+                val arr = JSONObject(resp).optJSONArray("chips")
+                if (arr != null) for (i in 0 until arr.length()) {
+                    val c = arr.getString(i); if (c.isNotBlank()) set.add(c)
+                }
+            }
+            conn.disconnect()
+        } catch (_: Exception) { }
+        return set
+    }
+
     /** Puxa o estado (protocolo IATF) do servidor, atualiza o cache local e devolve os alertas. */
     fun puxarEstado(ctx: Context, cb: (List<String>) -> Unit) {
         Thread {
