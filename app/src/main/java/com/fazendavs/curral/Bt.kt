@@ -22,7 +22,8 @@ object Bt {
         nomesMatch: List<String> = listOf("AT05", "RFID"),
         fallbackUnico: Boolean = true,
         excluirAddr: String = "",
-        evitarNomes: List<String> = emptyList()
+        // Por padrao (bastao) nunca conecta na balanca EASY/Açores. A balanca passa a sua propria lista.
+        evitarNomes: List<String> = listOf("EASY", "AÇORES", "ACORES")
     ): BtSpp? {
         if (ad == null || !ad.isEnabled) return null
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
