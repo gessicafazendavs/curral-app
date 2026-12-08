@@ -84,33 +84,11 @@ class NascimentoActivity : AppCompatActivity() {
     }
 
     private fun baixarChips() {
-        val padrao = "https://fazenda-vs.gessicafazendavs.workers.dev/api/chips-gado"
-        val url = (prefs.getString("chipsUrl", "") ?: "").ifBlank { padrao }
-        if (url.isBlank()) return
-        Thread {
-            try {
-                val conn = (URL(url).openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 10000; readTimeout = 10000
-                }
-                if (conn.responseCode in 200..299) {
-                    val resp = conn.inputStream.bufferedReader().use { it.readText() }
-                    val arr = org.json.JSONArray(resp)
-                    val novos = HashSet<String>()
-                    for (i in 0 until arr.length()) {
-                        val c = arr.get(i)
-                        val chip = if (c is org.json.JSONObject) c.optString("chip") else c.toString()
-                        if (chip.isNotBlank()) novos.add(chip)
-                    }
-                    conn.disconnect()
-                    if (novos.isNotEmpty()) {
-                        prefs.edit().putString("chipsCache", novos.joinToString(",")).apply()
-                        runOnUiThread {
-                            chipsCadastrados.clear(); chipsCadastrados.addAll(novos); atualizarChipsInfo()
-                        }
-                    }
-                } else conn.disconnect()
-            } catch (_: Exception) { }
-        }.start()
+        Chips.atualizar(this) { novos ->
+            runOnUiThread {
+                chipsCadastrados.clear(); chipsCadastrados.addAll(novos); atualizarChipsInfo()
+            }
+        }
     }
 
     private fun atualizarData() {

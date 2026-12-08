@@ -30,6 +30,9 @@ class MainActivity : AppCompatActivity() {
 
         // Ao abrir, verifica se tem versao nova do app
         Updater.check(this)
+
+        // Ao abrir, ja puxa os chips cadastrados (animais ativos) pra lista ficar fresca
+        Chips.atualizar(this)
     }
 
     private fun pesagem(titulo: String, tipo: String) {
