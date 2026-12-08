@@ -78,6 +78,9 @@ class IatfAplicacaoActivity : AppCompatActivity() {
 
         atualizarData()
         atualizarTotais()
+
+        // Tenta conectar o bastao automaticamente
+        spp = Bt.autoConectar(this, btAdapter, prefs, ::onLinha, ::onStatus)
     }
 
     private fun atualizarData() {
@@ -122,6 +125,7 @@ class IatfAplicacaoActivity : AppCompatActivity() {
         AlertDialog.Builder(this)
             .setTitle("ESCOLHA O BASTÃO")
             .setItems(nomes) { _, i ->
+                prefs.edit().putString("bastaoAddr", pareados[i].address).apply()
                 b.tvStatus.text = "CONECTANDO..."
                 spp = BtSpp(ad, ::onLinha, ::onStatus)
                 spp?.connect(pareados[i])

@@ -85,6 +85,9 @@ class NascimentoActivity : AppCompatActivity() {
         carregarChipsLocal()
         atualizarChipsInfo()
         baixarChips()
+
+        // Tenta conectar o bastao automaticamente
+        spp = Bt.autoConectar(this, btAdapter, prefs, ::onLinha, ::onStatus)
     }
 
     private fun atualizarContador() {
@@ -171,6 +174,7 @@ class NascimentoActivity : AppCompatActivity() {
         AlertDialog.Builder(this)
             .setTitle("Escolha o bastão")
             .setItems(nomes) { _, i ->
+                prefs.edit().putString("bastaoAddr", pareados[i].address).apply()
                 b.tvStatus.text = "Conectando..."
                 spp = BtSpp(ad, ::onLinha, ::onStatus)
                 spp?.connect(pareados[i])
