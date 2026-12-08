@@ -26,6 +26,12 @@ class BtSpp(
     private var socket: BluetoothSocket? = null
     private var thread: Thread? = null
 
+    // Buffer de leitura (compartilhado entre a thread de leitura e o watchdog de flush)
+    private val lock = Any()
+    private val sb = StringBuilder()
+    @Volatile private var lastByteMs = 0L
+    private var flusher: Runnable? = null
+
     fun connect(device: BluetoothDevice) {
         stop()
         running = true
@@ -59,7 +65,7 @@ class BtSpp(
 
     private fun readLoop(input: InputStream) {
         val buf = ByteArray(1024)
-        val line = StringBuilder()
+        iniciarFlusher()
         while (running) {
             val n = try {
                 input.read(buf)
@@ -71,19 +77,57 @@ class BtSpp(
                 if (running) post(false, "Conexao encerrada")
                 break
             }
-            for (i in 0 until n) {
-                val c = buf[i].toInt().toChar()
-                if (c == '\n' || c == '\r') {
-                    if (line.isNotEmpty()) {
-                        val l = line.toString()
-                        main.post { onLine(l) }
-                        line.setLength(0)
+            synchronized(lock) {
+                for (i in 0 until n) {
+                    val code = buf[i].toInt() and 0xFF
+                    val c = code.toChar()
+                    // Quebra por: nova linha, retorno, STX(2) ou ETX(3) -> balancas usam varios
+                    if (c == '\n' || c == '\r' || code == 2 || code == 3) {
+                        emitirTravado()
+                    } else if (code in 32..126) {
+                        // So texto imprimivel (digitos do peso/chip); ignora lixo binario
+                        sb.append(c)
                     }
-                } else {
-                    line.append(c)
                 }
+                lastByteMs = System.currentTimeMillis()
             }
         }
+        pararFlusher()
+        synchronized(lock) { emitirTravado() }  // solta o que sobrou ao encerrar
+    }
+
+    /** Emite a linha atual. Deve ser chamado dentro de synchronized(lock). */
+    private fun emitirTravado() {
+        if (sb.isNotEmpty()) {
+            val l = sb.toString()
+            sb.setLength(0)
+            main.post { onLine(l) }
+        }
+    }
+
+    /**
+     * Watchdog: algumas balancas mandam o peso SEM quebra de linha (ex: so a trama e uma pausa).
+     * Se chegou dado e deu uma pausa (>250ms) sem delimitador, solta o que esta no buffer.
+     * Nao afeta o bastao, cujas linhas ja terminam em \n (o buffer fica vazio entre leituras).
+     */
+    private fun iniciarFlusher() {
+        val r = object : Runnable {
+            override fun run() {
+                synchronized(lock) {
+                    if (sb.isNotEmpty() && System.currentTimeMillis() - lastByteMs > 250) {
+                        emitirTravado()
+                    }
+                }
+                if (running) main.postDelayed(this, 150)
+            }
+        }
+        flusher = r
+        main.postDelayed(r, 150)
+    }
+
+    private fun pararFlusher() {
+        flusher?.let { main.removeCallbacks(it) }
+        flusher = null
     }
 
     private fun post(connected: Boolean, msg: String) {
@@ -92,6 +136,7 @@ class BtSpp(
 
     fun stop() {
         running = false
+        pararFlusher()
         try { socket?.close() } catch (_: Exception) {}
         socket = null
         thread = null
