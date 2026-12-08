@@ -258,11 +258,16 @@ class NascimentoActivity : AppCompatActivity() {
         }
         body.put("animais", arr)
 
+        val filhos = nascimentos.map { it.chipFilho }
+
         b.btnSalvar.isEnabled = false
         b.tvStatus.text = "ENVIANDO LOTE..."
         Sync.enviarManejo(this, body) { ok ->
             b.btnSalvar.isEnabled = true
             if (ok) {
+                // Os filhos viram cadastrados JA no aparelho (nao podem virar nascimento/entrada de novo)
+                Chips.adicionarLocal(this, filhos)
+                chipsCadastrados.addAll(filhos)
                 val qtd = nascimentos.size
                 nascimentos.clear(); adapter.notifyDataSetChanged(); atualizarContador()
                 b.tvStatus.text = "ENVIADO E SALVO"
@@ -317,6 +322,13 @@ class NascimentoActivity : AppCompatActivity() {
     }
 
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
+
+    override fun onResume() {
+        super.onResume()
+        // Recarrega os chips cadastrados do cache (pega entradas feitas agora)
+        carregarChipsLocal()
+        atualizarChipsInfo()
+    }
 
     override fun onDestroy() { super.onDestroy(); spp?.stop() }
 }

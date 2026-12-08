@@ -13,6 +13,19 @@ import java.net.URL
 object Chips {
     const val PADRAO = "https://fazenda-vs.gessicafazendavs.workers.dev/api/chips-gado"
 
+    /** Marca chips como cadastrados JA no aparelho (ex: logo apos uma entrada), sem esperar o servidor. */
+    fun adicionarLocal(ctx: Context, chips: Collection<String>) {
+        if (chips.isEmpty()) return
+        val prefs = ctx.getSharedPreferences("curral", Context.MODE_PRIVATE)
+        val set = (prefs.getString("chipsCache", "") ?: "")
+            .split(",").filter { it.isNotBlank() }.toHashSet()
+        for (c in chips) {
+            val d = c.filter { it.isDigit() }
+            if (d.isNotBlank()) set.add(d)
+        }
+        prefs.edit().putString("chipsCache", set.joinToString(",")).apply()
+    }
+
     fun atualizar(ctx: Context, aoTerminar: ((Set<String>) -> Unit)? = null) {
         val prefs = ctx.getSharedPreferences("curral", Context.MODE_PRIVATE)
         val gadoUrl = (prefs.getString("chipsUrl", "") ?: "").ifBlank { PADRAO }

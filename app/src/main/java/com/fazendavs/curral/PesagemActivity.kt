@@ -257,11 +257,18 @@ class PesagemActivity : AppCompatActivity() {
         }
         body.put("animais", arr)
 
+        val chipsEnviados = animais.map { it.chip }
+
         b.btnFechar.isEnabled = false
         b.tvStatus.text = "Enviando lote..."
         Sync.enviarManejo(this, body) { ok ->
             b.btnFechar.isEnabled = true
             if (ok) {
+                // Entrada: marca os chips como cadastrados JA no aparelho, pra nao virar nascimento/entrada de novo
+                if (tipo == "entrada") {
+                    Chips.adicionarLocal(this, chipsEnviados)
+                    chipsCadastrados.addAll(chipsEnviados)
+                }
                 val qtd = animais.size
                 animais.clear(); adapter.notifyDataSetChanged(); atualizarContador()
                 b.tvStatus.text = "ENVIADO E SALVO"
@@ -345,6 +352,14 @@ class PesagemActivity : AppCompatActivity() {
     }
 
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
+
+    override fun onResume() {
+        super.onResume()
+        // Recarrega os chips cadastrados do cache (pega entradas feitas agora)
+        val cache = prefs.getString("chipsCache", "") ?: ""
+        chipsCadastrados.clear()
+        if (cache.isNotBlank()) chipsCadastrados.addAll(cache.split(",").filter { it.isNotBlank() })
+    }
 
     override fun onDestroy() {
         super.onDestroy()
