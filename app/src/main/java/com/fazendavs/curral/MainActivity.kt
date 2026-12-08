@@ -21,7 +21,7 @@ class MainActivity : AppCompatActivity() {
         }
         b.btnPesagem.setOnClickListener { pesagem("Pesagem de rotina", "pesagem") }
         b.btnConfinamento.setOnClickListener { emBreve("Confinamento") }
-        b.btnIatf.setOnClickListener { emBreve("IATF") }
+        b.btnIatf.setOnClickListener { startActivity(Intent(this, IatfMenuActivity::class.java)) }
         b.btnContagem.setOnClickListener { pesagem("Contagem geral (INDEA)", "contagem") }
 
         try {

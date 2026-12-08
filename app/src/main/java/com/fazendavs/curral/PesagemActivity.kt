@@ -198,13 +198,15 @@ class PesagemActivity : AppCompatActivity() {
 
     private fun fecharLote() {
         if (animais.isEmpty()) { toast("Nenhum animal no lote"); return }
-        val semPeso = animais.count { it.peso.isBlank() }
-        val msg = if (semPeso > 0)
-            "Enviar ${animais.size} animais? ($semPeso sem peso)"
-        else "Enviar ${animais.size} animais?"
+        // Trava: so envia com TODOS os campos preenchidos (todo animal precisa de peso valido)
+        val semPeso = animais.count { (it.peso.replace(",", ".").toDoubleOrNull() ?: 0.0) <= 0.0 }
+        if (semPeso > 0) {
+            toast("Preencha o peso de todos antes de enviar ($semPeso sem peso)")
+            return
+        }
         AlertDialog.Builder(this)
             .setTitle("Fechar lote")
-            .setMessage(msg)
+            .setMessage("Enviar ${animais.size} animais?")
             .setPositiveButton("Enviar") { _, _ -> enviar() }
             .setNegativeButton("Não", null).show()
     }

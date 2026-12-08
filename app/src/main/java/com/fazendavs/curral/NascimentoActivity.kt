@@ -200,6 +200,7 @@ class NascimentoActivity : AppCompatActivity() {
         }
         if (chipMae.isBlank()) { toast("Leia o chip da mãe"); return }
         if (chipFilho.isBlank()) { toast("Leia o chip do filho"); return }
+        if ((peso.replace(",", ".").toDoubleOrNull() ?: 0.0) <= 0.0) { toast("Digite o peso do bezerro"); return }
         if (sexo.isBlank()) { toast("Selecione Macho ou Fêmea"); return }
 
         val url = prefs.getString("url", "") ?: ""

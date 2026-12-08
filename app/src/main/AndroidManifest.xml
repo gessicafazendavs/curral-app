@@ -50,6 +50,17 @@
             android:windowSoftInputMode="adjustResize" />
 
         <activity
+            android:name=".IatfMenuActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+
+        <activity
+            android:name=".IatfUltrassomActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
             android:name=".PlaceholderActivity"
             android:exported="false"
             android:screenOrientation="portrait" />

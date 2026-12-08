@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="@color/cinza"
+    android:padding="14dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+
+        <TextView
+            android:id="@+id/tvTitulo"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="IATF — Ultrassom"
+            android:textSize="20sp"
+            android:textStyle="bold"
+            android:textColor="@color/verdeEscuro" />
+
+        <Button
+            android:id="@+id/btnConfig"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="⚙"
+            android:textSize="18sp"
+            android:background="@android:color/transparent"
+            android:textColor="@color/verdeEscuro" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:layout_marginTop="8dp">
+
+        <Button
+            android:id="@+id/btnData"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginEnd="6dp"
+            android:text="00/00/0000"
+            android:backgroundTint="#546E7A"
+            android:textColor="#FFFFFF" />
+
+        <Button
+            android:id="@+id/btnConectar"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="6dp"
+            android:text="CONECTAR BASTÃO"
+            android:backgroundTint="@color/verde"
+            android:textColor="#FFFFFF" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/tvStatus"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:text="Desconectado"
+        android:textSize="14sp"
+        android:textColor="@color/vermelho" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:background="#FFFFFF"
+        android:padding="12dp"
+        android:layout_marginTop="8dp">
+
+        <TextView
+            android:id="@+id/tvTotalAnimais"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Animais: 0"
+            android:textSize="17sp"
+            android:textStyle="bold"
+            android:textColor="@color/verdeEscuro" />
+
+        <TextView
+            android:id="@+id/tvPrenhas"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="Prenhas: 0  (0%)"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:textColor="@color/verde" />
+
+        <TextView
+            android:id="@+id/tvVazias"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:text="Vazias: 0  (0%)"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:textColor="@color/vermelho" />
+    </LinearLayout>
+
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/rvAnimais"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:layout_marginTop="8dp"
+        android:background="#FFFFFF" />
+
+    <Button
+        android:id="@+id/btnSalvar"
+        android:layout_width="match_parent"
+        android:layout_height="60dp"
+        android:layout_marginTop="8dp"
+        android:text="SALVAR / ENVIAR"
+        android:textSize="17sp"
+        android:backgroundTint="@color/verde"
+        android:textColor="#FFFFFF" />
+
+</LinearLayout>
