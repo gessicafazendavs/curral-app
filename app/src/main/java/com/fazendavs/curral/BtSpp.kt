@@ -19,7 +19,7 @@ class BtSpp(
     private val onLine: (String) -> Unit,
     private val onStatus: (Boolean, String) -> Unit,
     private val onRaw: ((String) -> Unit)? = null
-) {
+) : BtLink {
     private val SPP_UUID: UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
     private val main = Handler(Looper.getMainLooper())
 
@@ -146,7 +146,7 @@ class BtSpp(
         main.post { onStatus(connected, msg) }
     }
 
-    fun stop() {
+    override fun stop() {
         running = false
         pararFlusher()
         try { socket?.close() } catch (_: Exception) {}

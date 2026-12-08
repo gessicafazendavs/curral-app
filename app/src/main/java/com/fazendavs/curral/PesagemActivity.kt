@@ -41,7 +41,7 @@ class PesagemActivity : AppCompatActivity() {
     private var btAdapter: BluetoothAdapter? = null
     private var spp: BtSpp? = null
 
-    private var sppBalanca: BtSpp? = null
+    private var sppBalanca: BtLink? = null
     private var pesoBalanca = 0.0
     private var pesoBalancaMs = 0L
 
@@ -113,13 +113,8 @@ class PesagemActivity : AppCompatActivity() {
             this, btAdapter, prefs, ::onLinha, ::onStatus,
             evitarNomes = listOf("EASY", "AÇORES", "ACORES")
         )
-        sppBalanca = Bt.autoConectar(
-            this, btAdapter, prefs, ::onBalancaLinha, ::onBalancaStatus,
-            addrKey = "balancaAddr",
-            nomesMatch = listOf("EASY", "AÇORES", "ACORES", "HD EASY"),
-            fallbackUnico = false,
-            evitarNomes = listOf("AT05", "RFID"),
-            onRaw = ::onBalancaRaw
+        sppBalanca = Bt.autoConectarBalanca(
+            this, btAdapter, prefs, ::onBalancaLinha, ::onBalancaStatus, ::onBalancaRaw
         )
     }
 
@@ -165,8 +160,7 @@ class PesagemActivity : AppCompatActivity() {
                 prefs.edit().putString("balancaAddr", addr).apply()
                 b.tvPesoBalanca.text = "BALANÇA: conectando..."
                 sppBalanca?.stop()
-                sppBalanca = BtSpp(ad, ::onBalancaLinha, ::onBalancaStatus, ::onBalancaRaw)
-                sppBalanca?.connect(pareados[i])
+                sppBalanca = Bt.conectarBalanca(this, ad, pareados[i], ::onBalancaLinha, ::onBalancaStatus, ::onBalancaRaw)
             }.show()
     }
 
