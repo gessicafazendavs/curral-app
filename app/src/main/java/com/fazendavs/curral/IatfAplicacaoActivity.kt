@@ -223,16 +223,12 @@ class IatfAplicacaoActivity : AppCompatActivity() {
             b.btnSalvar.isEnabled = true
             if (ok) {
                 IatfStore.registrar(this, lote, tipo, dataYmd)  // cache local
-                val prox = proximaAcaoMsg(lote)
-                AlertDialog.Builder(this)
-                    .setTitle("ENVIADO!")
-                    .setMessage("TOTAL: $total\nSIM: $sim\nNÃO: $nao" + prox)
-                    .setPositiveButton("OK") { _, _ ->
-                        animais.clear(); adapter.notifyDataSetChanged(); atualizarTotais()
-                        b.etLote.setText("")
-                        b.tvStatus.text = "ENVIADO. PRONTO PRO PRÓXIMO LOTE."
-                    }
-                    .setCancelable(false).show()
+                val qtd = total
+                animais.clear(); adapter.notifyDataSetChanged(); atualizarTotais()
+                b.etLote.setText("")
+                b.tvStatus.text = "ENVIADO E SALVO"
+                Aviso.grande(this, "✔\nENVIADO E SALVO\n$qtd ANIMAIS")
+                beep()
             } else {
                 b.tvStatus.text = "FALHA AO ENVIAR"
                 toast("FALHA AO ENVIAR. A LISTA CONTINUA SALVA, TENTE DE NOVO.")

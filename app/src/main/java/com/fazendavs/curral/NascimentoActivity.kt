@@ -20,7 +20,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.recyclerview.widget.LinearLayoutManager
 import com.fazendavs.curral.databinding.ActivityNascimentoBinding
+import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -40,6 +42,9 @@ class NascimentoActivity : AppCompatActivity() {
     private var ultimoChip = ""
     private var ultimoChipMs = 0L
 
+    private val nascimentos = mutableListOf<NascimentoItem>()
+    private lateinit var adapter: NascimentoAdapter
+
     private val prefs by lazy { getSharedPreferences("curral", Context.MODE_PRIVATE) }
 
     private val pedirPermissao = registerForActivityResult(
@@ -58,15 +63,33 @@ class NascimentoActivity : AppCompatActivity() {
         val bm = getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
         btAdapter = bm?.adapter
 
+        adapter = NascimentoAdapter(nascimentos) { pos -> removerNascimento(pos) }
+        b.rvNascimentos.layoutManager = LinearLayoutManager(this)
+        b.rvNascimentos.adapter = adapter
+
         b.btnConectar.setOnClickListener { conectarFluxo() }
         b.btnConfig.setOnClickListener { abrirConfig() }
         b.btnData.setOnClickListener { escolherData() }
-        b.btnSalvar.setOnClickListener { salvar() }
+        b.btnConfirmar.setOnClickListener { confirmar() }
+        b.btnSalvar.setOnClickListener { salvarLote() }
 
         atualizarData()
+        atualizarContador()
         carregarChipsLocal()
         atualizarChipsInfo()
         baixarChips()
+    }
+
+    private fun atualizarContador() {
+        b.tvContador.text = "NASCIMENTOS: ${nascimentos.size}"
+    }
+
+    private fun removerNascimento(pos: Int) {
+        if (pos < 0 || pos >= nascimentos.size) return
+        nascimentos.removeAt(pos)
+        adapter.notifyItemRemoved(pos)
+        adapter.notifyItemRangeChanged(pos, nascimentos.size - pos)
+        atualizarContador()
     }
 
     // ---------- Registro de chips cadastrados ----------
@@ -166,8 +189,8 @@ class NascimentoActivity : AppCompatActivity() {
             .startTone(ToneGenerator.TONE_PROP_BEEP, 150) } catch (_: Exception) {}
     }
 
-    // ---------- Salvar ----------
-    private fun salvar() {
+    // ---------- Confirmar bezerro (OK) e salvar o lote no final ----------
+    private fun confirmar() {
         val chipMae = b.etChipMae.text.toString().trim()
         val chipFilho = b.etChipFilho.text.toString().trim()
         val peso = b.etPeso.text.toString().trim()
@@ -180,39 +203,55 @@ class NascimentoActivity : AppCompatActivity() {
         if (chipFilho.isBlank()) { toast("Leia o chip do filho"); return }
         if ((peso.replace(",", ".").toDoubleOrNull() ?: 0.0) <= 0.0) { toast("Digite o peso do bezerro"); return }
         if (sexo.isBlank()) { toast("Selecione Macho ou Fêmea"); return }
+        if (nascimentos.any { it.chipFilho == chipFilho }) { toast("Esse filho já está no lote"); return }
 
-        val url = prefs.getString("url", "") ?: ""
-        if (url.isBlank()) { abrirConfig(); toast("Configure o endereço do sistema"); return }
-        val token = prefs.getString("token", "") ?: ""
-        val fazenda = prefs.getString("fazenda", "") ?: ""
+        nascimentos.add(NascimentoItem(chipMae, chipFilho, peso.replace(",", "."), sexo))
+        adapter.notifyItemInserted(nascimentos.size - 1)
+        b.rvNascimentos.scrollToPosition(nascimentos.size - 1)
+        atualizarContador()
+        beep()
+
+        // Limpa os campos pro proximo bezerro
+        b.etChipMae.setText(""); b.etChipFilho.setText(""); b.etPeso.setText("")
+        b.rgSexo.clearCheck()
+    }
+
+    private fun salvarLote() {
+        if (nascimentos.isEmpty()) { toast("NENHUM NASCIMENTO NO LOTE"); return }
+        if (!Sync.temToken(this)) { abrirConfig(); toast("CONFIGURE O TOKEN DE SINCRONIZAÇÃO"); return }
 
         val body = JSONObject()
-        body.put("fazenda", fazenda)
         body.put("tipo", "nascimento")
         body.put("data", SimpleDateFormat("yyyy-MM-dd", Locale.US).format(cal.time))
         body.put("registradoEm", SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).format(Date()))
-        body.put("chipMae", chipMae)
-        body.put("chipFilho", chipFilho)
-        body.put("peso", peso.replace(",", ".").toDoubleOrNull() ?: 0.0)
-        body.put("sexo", sexo)
-        // O filho tambem entra como Entrada automaticamente
         body.put("gerarEntradaFilho", true)
+        val arr = JSONArray()
+        for (n in nascimentos) {
+            val o = JSONObject()
+            o.put("chipMae", n.chipMae)
+            o.put("chipFilho", n.chipFilho)
+            o.put("chip", n.chipFilho)  // o filho entra como animal novo
+            o.put("peso", n.peso.toDoubleOrNull() ?: 0.0)
+            o.put("sexo", n.sexo)
+            arr.put(o)
+        }
+        body.put("animais", arr)
 
         b.btnSalvar.isEnabled = false
-        b.tvStatus.text = "Enviando nascimento..."
-        Thread {
-            val ok = postJson(url, token, body.toString())
-            runOnUiThread {
-                b.btnSalvar.isEnabled = true
-                if (ok) {
-                    toast("Nascimento salvo!")
-                    b.etChipMae.setText(""); b.etChipFilho.setText(""); b.etPeso.setText("")
-                    b.rgSexo.clearCheck()
-                } else {
-                    toast("Falha ao enviar. Tente de novo.")
-                }
+        b.tvStatus.text = "ENVIANDO LOTE..."
+        Sync.enviarManejo(this, body) { ok ->
+            b.btnSalvar.isEnabled = true
+            if (ok) {
+                val qtd = nascimentos.size
+                nascimentos.clear(); adapter.notifyDataSetChanged(); atualizarContador()
+                b.tvStatus.text = "ENVIADO E SALVO"
+                Aviso.grande(this, "✔\nENVIADO E SALVO\n$qtd NASCIMENTOS")
+                beep()
+            } else {
+                b.tvStatus.text = "FALHA AO ENVIAR"
+                toast("Falha ao enviar. O lote continua salvo, tente de novo.")
             }
-        }.start()
+        }
     }
 
     private fun postJson(urlStr: String, token: String, json: String): Boolean {

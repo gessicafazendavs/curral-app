@@ -158,11 +158,38 @@
         </RadioGroup>
 
         <Button
+            android:id="@+id/btnConfirmar"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:layout_marginTop="14dp"
+            android:text="OK — ADICIONAR AO LOTE"
+            android:textSize="16sp"
+            android:backgroundTint="#546E7A"
+            android:textColor="#FFFFFF" />
+
+        <TextView
+            android:id="@+id/tvContador"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="NASCIMENTOS: 0"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:textColor="@color/verdeEscuro" />
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/rvNascimentos"
+            android:layout_width="match_parent"
+            android:layout_height="200dp"
+            android:layout_marginTop="6dp"
+            android:background="#FFFFFF" />
+
+        <Button
             android:id="@+id/btnSalvar"
             android:layout_width="match_parent"
             android:layout_height="60dp"
-            android:layout_marginTop="16dp"
-            android:text="SALVAR NASCIMENTO"
+            android:layout_marginTop="12dp"
+            android:text="SALVAR LOTE"
             android:textSize="18sp"
             android:backgroundTint="@color/verde"
             android:textColor="#FFFFFF" />
