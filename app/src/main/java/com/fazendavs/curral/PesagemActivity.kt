@@ -169,9 +169,10 @@ class PesagemActivity : AppCompatActivity() {
         }
         // Na ENTRADA, recusa chip que ja esta cadastrado (senao duplica o animal)
         if (tipo == "entrada" && chipsCadastrados.contains(chip)) {
-            toast("⚠ CHIP JÁ CADASTRADO — animal já existe")
             b.tvStatus.text = "⚠ CHIP JÁ CADASTRADO"
             b.tvStatus.setTextColor(ContextCompat.getColor(this, R.color.vermelho))
+            Aviso.alerta(this, "⚠\nCHIP JÁ CADASTRADO\nANIMAL JÁ EXISTE")
+            beep()
             return
         }
         animais.add(Animal(chip))

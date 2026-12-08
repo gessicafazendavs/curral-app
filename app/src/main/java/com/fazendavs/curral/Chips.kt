@@ -52,6 +52,12 @@ object Chips {
             // 2) Chips cadastrados pelo app (curral-sync)
             try { novos.addAll(Sync.chipsDoServidorSync(ctx)) } catch (_: Exception) { }
 
+            // Junta com o que ja estava no cache (NAO sobrescreve), pra nao perder
+            // uma entrada feita agora que ainda nao propagou pro servidor.
+            val existentes = (prefs.getString("chipsCache", "") ?: "")
+                .split(",").filter { it.isNotBlank() }
+            novos.addAll(existentes)
+
             if (novos.isNotEmpty()) {
                 prefs.edit().putString("chipsCache", novos.joinToString(",")).apply()
                 aoTerminar?.invoke(novos)
