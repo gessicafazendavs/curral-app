@@ -101,9 +101,11 @@
         android:id="@+id/tvBalancaRaw"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text=""
-        android:textSize="11sp"
-        android:textColor="#90A4AE" />
+        android:layout_marginTop="2dp"
+        android:text="balança: (sem dados ainda)"
+        android:textSize="13sp"
+        android:gravity="center"
+        android:textColor="#607D8B" />
 
     <LinearLayout
         android:layout_width="match_parent"
