@@ -151,11 +151,17 @@ class PesagemActivity : AppCompatActivity() {
         AlertDialog.Builder(this)
             .setTitle("ESCOLHA A BALANÇA")
             .setItems(nomes) { _, i ->
-                if (pareados[i].address == bastAddr) {
-                    Aviso.alerta(this, "⚠\nESSE APARELHO JÁ É O BASTÃO\nESCOLHA OUTRO")
-                    return@setItems
+                val addr = pareados[i].address
+                // Se esse aparelho estava salvo como BASTÃO, tira do bastão e passa pra balança
+                if (addr == bastAddr) {
+                    prefs.edit().remove("bastaoAddr").apply()
+                    spp?.stop(); spp = null
+                    bastaoConectado = false
+                    corBotao(b.btnConectar, false)
+                    b.tvStatus.text = "BASTÃO: desconectado"
+                    b.tvStatus.setTextColor(ContextCompat.getColor(this, R.color.vermelho))
                 }
-                prefs.edit().putString("balancaAddr", pareados[i].address).apply()
+                prefs.edit().putString("balancaAddr", addr).apply()
                 b.tvPesoBalanca.text = "BALANÇA: conectando..."
                 sppBalanca?.stop()
                 sppBalanca = BtSpp(ad, ::onBalancaLinha, ::onBalancaStatus)
@@ -258,11 +264,16 @@ class PesagemActivity : AppCompatActivity() {
         AlertDialog.Builder(this)
             .setTitle("ESCOLHA O BASTÃO")
             .setItems(nomes) { _, i ->
-                if (pareados[i].address == balAddr) {
-                    Aviso.alerta(this, "⚠\nESSE APARELHO JÁ É A BALANÇA\nESCOLHA OUTRO")
-                    return@setItems
+                val addr = pareados[i].address
+                // Se esse aparelho estava salvo como BALANÇA, tira da balança e passa pro bastão
+                if (addr == balAddr) {
+                    prefs.edit().remove("balancaAddr").apply()
+                    sppBalanca?.stop(); sppBalanca = null
+                    balancaConectado = false
+                    corBotao(b.btnBalanca, false)
+                    b.tvPesoBalanca.text = "BALANÇA: desconectada"
                 }
-                prefs.edit().putString("bastaoAddr", pareados[i].address).apply()
+                prefs.edit().putString("bastaoAddr", addr).apply()
                 b.tvStatus.text = "Conectando..."
                 spp?.stop()
                 spp = BtSpp(ad, ::onLinha, ::onStatus)
