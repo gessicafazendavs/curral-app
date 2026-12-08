@@ -29,6 +29,7 @@ class BleSpp(
 
     private var gatt: BluetoothGatt? = null
     @Volatile private var running = false
+    private val filaCccd = ArrayDeque<BluetoothGattCharacteristic>()
 
     private val lock = Any()
     private val sb = StringBuilder()
@@ -58,31 +59,58 @@ class BleSpp(
         }
 
         override fun onServicesDiscovered(g: BluetoothGatt, status: Int) {
-            // Acha a 1a caracteristica que avisa (NOTIFY/INDICATE). Prefere FFE1 (modulos HM-10).
-            var alvo: BluetoothGattCharacteristic? = null
+            // Assina TODOS os canais que avisam (NOTIFY/INDICATE) e mostra o mapa do que a balanca tem.
+            val mapa = StringBuilder("GATT:")
+            val avisam = ArrayList<BluetoothGattCharacteristic>()
             try {
                 for (s in g.services) for (c in s.characteristics) {
-                    val avisa = (c.properties and BluetoothGattCharacteristic.PROPERTY_NOTIFY) != 0 ||
-                                (c.properties and BluetoothGattCharacteristic.PROPERTY_INDICATE) != 0
-                    if (avisa) {
-                        if (c.uuid.toString().lowercase().startsWith("0000ffe1")) { alvo = c }
-                        if (alvo == null) alvo = c
-                    }
+                    val p = c.properties
+                    val n = (p and BluetoothGattCharacteristic.PROPERTY_NOTIFY) != 0
+                    val ind = (p and BluetoothGattCharacteristic.PROPERTY_INDICATE) != 0
+                    val r = (p and BluetoothGattCharacteristic.PROPERTY_READ) != 0
+                    val w = (p and (BluetoothGattCharacteristic.PROPERTY_WRITE or
+                                    BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE)) != 0
+                    val id = c.uuid.toString().let { if (it.length >= 8) it.substring(4, 8) else it }
+                    mapa.append(" ").append(id)
+                        .append(if (n) "N" else "").append(if (ind) "I" else "")
+                        .append(if (r) "R" else "").append(if (w) "W" else "")
+                    if (n || ind) avisam.add(c)
                 }
             } catch (_: Exception) {}
-            if (alvo == null) { post(false, "Balanca sem canal de dados BLE"); return }
-            try {
-                g.setCharacteristicNotification(alvo, true)
-                alvo.getDescriptor(CCCD)?.let { d ->
-                    d.value = BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
-                    g.writeDescriptor(d)
-                }
-            } catch (_: Exception) {}
+            main.post { onRaw?.invoke(mapa.toString().take(90)) }
+            if (avisam.isEmpty()) { post(false, "Sem canal de dados BLE"); return }
+            filaCccd.clear(); filaCccd.addAll(avisam)
+            proximoCccd(g)
+        }
+
+        override fun onDescriptorWrite(g: BluetoothGatt, d: BluetoothGattDescriptor, status: Int) {
+            proximoCccd(g)   // o Android so deixa 1 por vez: escreve o proximo da fila
         }
 
         @Suppress("DEPRECATION")
         override fun onCharacteristicChanged(g: BluetoothGatt, c: BluetoothGattCharacteristic) {
             processar(c.value ?: return)
+        }
+    }
+
+    /** Liga a notificacao de cada caracteristica, uma de cada vez (regra do Android BLE). */
+    private fun proximoCccd(g: BluetoothGatt) {
+        val c = filaCccd.removeFirstOrNull() ?: return
+        try {
+            g.setCharacteristicNotification(c, true)
+            val d = c.getDescriptor(CCCD)
+            if (d != null) {
+                d.value = if ((c.properties and BluetoothGattCharacteristic.PROPERTY_INDICATE) != 0)
+                    BluetoothGattDescriptor.ENABLE_INDICATION_VALUE
+                else
+                    BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
+                @Suppress("DEPRECATION")
+                if (!g.writeDescriptor(d)) proximoCccd(g)
+            } else {
+                proximoCccd(g)
+            }
+        } catch (_: Exception) {
+            proximoCccd(g)
         }
     }
 
