@@ -196,8 +196,7 @@ class IatfUltrassomActivity : AppCompatActivity() {
         if (animais.isEmpty()) { toast("NENHUM ANIMAL LANÇADO"); return }
         val lote = b.etLote.text.toString().trim()
         if (lote.isBlank()) { toast("DIGITE O NÚMERO DO LOTE"); return }
-        val url = prefs.getString("url", "") ?: ""
-        if (url.isBlank()) { abrirConfig(); toast("CONFIGURE O ENDEREÇO DO SISTEMA"); return }
+        if (!Sync.temToken(this)) { abrirConfig(); toast("CONFIGURE O TOKEN DE SINCRONIZAÇÃO"); return }
 
         val total = animais.size
         val prenhas = animais.count { it.prenha }
@@ -210,9 +209,6 @@ class IatfUltrassomActivity : AppCompatActivity() {
     }
 
     private fun enviar() {
-        val url = prefs.getString("url", "") ?: ""
-        val fazenda = prefs.getString("fazenda", "") ?: ""
-        val token = prefs.getString("token", "") ?: ""
         val lote = b.etLote.text.toString().trim()
         val dataYmd = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(cal.time)
 
@@ -221,7 +217,6 @@ class IatfUltrassomActivity : AppCompatActivity() {
         val vazias = total - prenhas
 
         val body = JSONObject()
-        body.put("fazenda", fazenda)
         body.put("tipo", "iatf_ultrassom")
         body.put("data", dataYmd)
         body.put("registradoEm", SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).format(Date()))
@@ -240,18 +235,16 @@ class IatfUltrassomActivity : AppCompatActivity() {
 
         b.btnSalvar.isEnabled = false
         b.tvStatus.text = "ENVIANDO ULTRASSOM..."
-        Thread {
-            val ok = postJson(url, token, body.toString())
-            runOnUiThread {
-                b.btnSalvar.isEnabled = true
-                if (ok) {
-                    IatfStore.registrar(this, lote, "iatf_ultrassom", dataYmd)
-                    mostrarResumoEFinalizar(lote, total, prenhas, vazias)
-                } else {
-                    toast("FALHA AO ENVIAR. A LISTA CONTINUA SALVA, TENTE DE NOVO.")
-                }
+        Sync.enviarManejo(this, body) { ok ->
+            b.btnSalvar.isEnabled = true
+            if (ok) {
+                IatfStore.registrar(this, lote, "iatf_ultrassom", dataYmd)  // cache local
+                mostrarResumoEFinalizar(lote, total, prenhas, vazias)
+            } else {
+                b.tvStatus.text = "FALHA AO ENVIAR"
+                toast("FALHA AO ENVIAR. A LISTA CONTINUA SALVA, TENTE DE NOVO.")
             }
-        }.start()
+        }
     }
 
     private fun mostrarResumoEFinalizar(lote: String, total: Int, prenhas: Int, vazias: Int) {
@@ -302,7 +295,7 @@ class IatfUltrassomActivity : AppCompatActivity() {
         val etFazenda = EditText(this).apply {
             hint = "Fazenda"; setText(prefs.getString("fazenda", "")) }
         val etToken = EditText(this).apply {
-            hint = "Token (opcional)"; setText(prefs.getString("token", "")) }
+            hint = "Token de sincronização"; setText(prefs.getString("token", "")) }
         container.addView(etUrl); container.addView(etFazenda); container.addView(etToken)
         AlertDialog.Builder(this)
             .setTitle("Configuração").setView(container)

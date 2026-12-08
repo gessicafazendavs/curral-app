@@ -180,8 +180,7 @@ class IatfAplicacaoActivity : AppCompatActivity() {
         if (animais.isEmpty()) { toast("NENHUM ANIMAL LANÇADO"); return }
         val lote = b.etLote.text.toString().trim()
         if (lote.isBlank()) { toast("DIGITE O NÚMERO DO LOTE"); return }
-        val url = prefs.getString("url", "") ?: ""
-        if (url.isBlank()) { abrirConfig(); toast("CONFIGURE O ENDEREÇO DO SISTEMA"); return }
+        if (!Sync.temToken(this)) { abrirConfig(); toast("CONFIGURE O TOKEN DE SINCRONIZAÇÃO"); return }
 
         val total = animais.size
         val sim = animais.count { it.aplicado }
@@ -194,9 +193,6 @@ class IatfAplicacaoActivity : AppCompatActivity() {
     }
 
     private fun enviar() {
-        val url = prefs.getString("url", "") ?: ""
-        val fazenda = prefs.getString("fazenda", "") ?: ""
-        val token = prefs.getString("token", "") ?: ""
         val lote = b.etLote.text.toString().trim()
         val dataYmd = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(cal.time)
 
@@ -205,7 +201,6 @@ class IatfAplicacaoActivity : AppCompatActivity() {
         val nao = total - sim
 
         val body = JSONObject()
-        body.put("fazenda", fazenda)
         body.put("tipo", tipo)
         body.put("data", dataYmd)
         body.put("registradoEm", SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).format(Date()))
@@ -224,28 +219,25 @@ class IatfAplicacaoActivity : AppCompatActivity() {
 
         b.btnSalvar.isEnabled = false
         b.tvStatus.text = "ENVIANDO..."
-        Thread {
-            val ok = postJson(url, token, body.toString())
-            runOnUiThread {
-                b.btnSalvar.isEnabled = true
-                if (ok) {
-                    // Guarda a data deste manejo pro protocolo (alertas de proximas acoes)
-                    IatfStore.registrar(this, lote, tipo, dataYmd)
-                    val prox = proximaAcaoMsg(lote)
-                    AlertDialog.Builder(this)
-                        .setTitle("ENVIADO!")
-                        .setMessage("TOTAL: $total\nSIM: $sim\nNÃO: $nao" + prox)
-                        .setPositiveButton("OK") { _, _ ->
-                            animais.clear(); adapter.notifyDataSetChanged(); atualizarTotais()
-                            b.etLote.setText("")
-                            b.tvStatus.text = "ENVIADO. PRONTO PRO PRÓXIMO LOTE."
-                        }
-                        .setCancelable(false).show()
-                } else {
-                    toast("FALHA AO ENVIAR. A LISTA CONTINUA SALVA, TENTE DE NOVO.")
-                }
+        Sync.enviarManejo(this, body) { ok ->
+            b.btnSalvar.isEnabled = true
+            if (ok) {
+                IatfStore.registrar(this, lote, tipo, dataYmd)  // cache local
+                val prox = proximaAcaoMsg(lote)
+                AlertDialog.Builder(this)
+                    .setTitle("ENVIADO!")
+                    .setMessage("TOTAL: $total\nSIM: $sim\nNÃO: $nao" + prox)
+                    .setPositiveButton("OK") { _, _ ->
+                        animais.clear(); adapter.notifyDataSetChanged(); atualizarTotais()
+                        b.etLote.setText("")
+                        b.tvStatus.text = "ENVIADO. PRONTO PRO PRÓXIMO LOTE."
+                    }
+                    .setCancelable(false).show()
+            } else {
+                b.tvStatus.text = "FALHA AO ENVIAR"
+                toast("FALHA AO ENVIAR. A LISTA CONTINUA SALVA, TENTE DE NOVO.")
             }
-        }.start()
+        }
     }
 
     private fun proximaAcaoMsg(lote: String): String {
@@ -275,7 +267,7 @@ class IatfAplicacaoActivity : AppCompatActivity() {
         val etFazenda = EditText(this).apply {
             hint = "Fazenda"; setText(prefs.getString("fazenda", "")) }
         val etToken = EditText(this).apply {
-            hint = "Token (opcional)"; setText(prefs.getString("token", "")) }
+            hint = "Token de sincronização"; setText(prefs.getString("token", "")) }
         container.addView(etUrl); container.addView(etFazenda); container.addView(etToken)
         AlertDialog.Builder(this)
             .setTitle("CONFIGURAÇÃO").setView(container)

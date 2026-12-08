@@ -30,13 +30,16 @@ class IatfMenuActivity : AppCompatActivity() {
     }
 
     private fun mostrarAlertas() {
-        val alertas = IatfStore.alertas(this)
+        // Puxa do servidor compartilhado (cai no cache local se estiver offline)
+        Sync.puxarEstado(this) { alertas -> exibirAlertas(alertas) }
+    }
+
+    private fun exibirAlertas(alertas: List<String>) {
         if (alertas.isEmpty()) {
             b.tvAlertas.visibility = android.view.View.GONE
             return
         }
-        val texto = "⚠ AVISOS DO PROTOCOLO:\n\n" + alertas.joinToString("\n")
-        b.tvAlertas.text = texto
+        b.tvAlertas.text = "⚠ AVISOS DO PROTOCOLO:\n\n" + alertas.joinToString("\n")
         b.tvAlertas.visibility = android.view.View.VISIBLE
         AlertDialog.Builder(this)
             .setTitle("AVISOS DO IATF")

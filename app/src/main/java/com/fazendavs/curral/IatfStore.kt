@@ -80,6 +80,22 @@ object IatfStore {
         salvar(ctx, map)
     }
 
+    /** Substitui o cache local pelo mapa de lotes vindo do servidor (fonte da verdade). */
+    fun substituirDoServidor(ctx: Context, iatf: JSONObject?) {
+        if (iatf == null) return
+        val map = LinkedHashMap<String, Lote>()
+        val it = iatf.keys()
+        while (it.hasNext()) {
+            val k = it.next()
+            val j = iatf.getJSONObject(k)
+            map[k] = Lote(
+                j.optString("implante"), j.optString("hormonio"),
+                j.optString("inseminacao"), j.optString("ultrassom")
+            )
+        }
+        salvar(ctx, map)
+    }
+
     private fun maisDias(dataYmd: String, dias: Int): String? {
         return try {
             val c = Calendar.getInstance()
