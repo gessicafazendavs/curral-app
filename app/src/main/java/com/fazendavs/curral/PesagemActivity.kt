@@ -45,6 +45,9 @@ class PesagemActivity : AppCompatActivity() {
     private var pesoBalanca = 0.0
     private var pesoBalancaMs = 0L
 
+    private var bastaoConectado = false
+    private var balancaConectado = false
+
     private var ultimoChip = ""
     private var ultimoChipMs = 0L
 
@@ -75,8 +78,12 @@ class PesagemActivity : AppCompatActivity() {
         val bm = getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
         btAdapter = bm?.adapter
 
-        b.btnConectar.setOnClickListener { conectarFluxo() }
-        b.btnBalanca.setOnClickListener { conectarBalancaFluxo() }
+        b.btnConectar.setOnClickListener {
+            if (bastaoConectado) menuBastaoConectado() else conectarFluxo()
+        }
+        b.btnBalanca.setOnClickListener {
+            if (balancaConectado) menuBalancaConectada() else conectarBalancaFluxo()
+        }
         corBotao(b.btnConectar, false)   // comeca vermelho (desconectado)
         corBotao(b.btnBalanca, false)
         b.btnLimpar.setOnClickListener { limparLote() }
@@ -100,11 +107,14 @@ class PesagemActivity : AppCompatActivity() {
             runOnUiThread { chipsCadastrados.clear(); chipsCadastrados.addAll(novos) }
         }
 
-        // Tenta conectar o bastao e a balanca automaticamente
-        spp = Bt.autoConectar(this, btAdapter, prefs, ::onLinha, ::onStatus)
+        // Tenta conectar o bastao e a balanca automaticamente (sem pegar o mesmo aparelho)
+        val balAddr = prefs.getString("balancaAddr", "") ?: ""
+        val bastAddr = prefs.getString("bastaoAddr", "") ?: ""
+        spp = Bt.autoConectar(this, btAdapter, prefs, ::onLinha, ::onStatus, excluirAddr = balAddr)
         sppBalanca = Bt.autoConectar(
             this, btAdapter, prefs, ::onBalancaLinha, ::onBalancaStatus,
-            addrKey = "balancaAddr", nomesMatch = listOf(), fallbackUnico = false
+            addrKey = "balancaAddr", nomesMatch = listOf(), fallbackUnico = false,
+            excluirAddr = bastAddr
         )
     }
 
@@ -132,10 +142,15 @@ class PesagemActivity : AppCompatActivity() {
                 .setPositiveButton("OK", null).show()
             return
         }
+        val bastAddr = prefs.getString("bastaoAddr", "") ?: ""
         val nomes = pareados.map { "${it.name ?: "?"}\n${it.address}" }.toTypedArray()
         AlertDialog.Builder(this)
-            .setTitle("Escolha a BALANÇA")
+            .setTitle("ESCOLHA A BALANÇA")
             .setItems(nomes) { _, i ->
+                if (pareados[i].address == bastAddr) {
+                    Aviso.alerta(this, "⚠\nESSE APARELHO JÁ É O BASTÃO\nESCOLHA OUTRO")
+                    return@setItems
+                }
                 prefs.edit().putString("balancaAddr", pareados[i].address).apply()
                 b.tvPesoBalanca.text = "BALANÇA: conectando..."
                 sppBalanca?.stop()
@@ -144,7 +159,24 @@ class PesagemActivity : AppCompatActivity() {
             }.show()
     }
 
+    private fun menuBalancaConectada() {
+        AlertDialog.Builder(this)
+            .setTitle("BALANÇA CONECTADA")
+            .setItems(arrayOf("TROCAR DE APARELHO", "DESCONECTAR")) { _, i ->
+                if (i == 0) escolherBalanca()
+                else {
+                    sppBalanca?.stop(); sppBalanca = null
+                    balancaConectado = false
+                    corBotao(b.btnBalanca, false)
+                    b.tvPesoBalanca.text = "BALANÇA: desconectada"
+                }
+            }
+            .setNegativeButton("CANCELAR", null)
+            .show()
+    }
+
     private fun onBalancaStatus(conectado: Boolean, msg: String) {
+        balancaConectado = conectado
         b.tvPesoBalanca.text = if (conectado) "BALANÇA: 0 kg (aguardando)" else "BALANÇA: $msg"
         corBotao(b.btnBalanca, conectado)
     }
@@ -217,18 +249,42 @@ class PesagemActivity : AppCompatActivity() {
                 .setPositiveButton("OK", null).show()
             return
         }
+        val balAddr = prefs.getString("balancaAddr", "") ?: ""
         val nomes = pareados.map { "${it.name ?: "?"}\n${it.address}" }.toTypedArray()
         AlertDialog.Builder(this)
-            .setTitle("Escolha o bastão")
+            .setTitle("ESCOLHA O BASTÃO")
             .setItems(nomes) { _, i ->
+                if (pareados[i].address == balAddr) {
+                    Aviso.alerta(this, "⚠\nESSE APARELHO JÁ É A BALANÇA\nESCOLHA OUTRO")
+                    return@setItems
+                }
                 prefs.edit().putString("bastaoAddr", pareados[i].address).apply()
                 b.tvStatus.text = "Conectando..."
+                spp?.stop()
                 spp = BtSpp(ad, ::onLinha, ::onStatus)
                 spp?.connect(pareados[i])
             }.show()
     }
 
+    private fun menuBastaoConectado() {
+        AlertDialog.Builder(this)
+            .setTitle("BASTÃO CONECTADO")
+            .setItems(arrayOf("TROCAR DE APARELHO", "DESCONECTAR")) { _, i ->
+                if (i == 0) escolherDispositivo()
+                else {
+                    spp?.stop(); spp = null
+                    bastaoConectado = false
+                    corBotao(b.btnConectar, false)
+                    b.tvStatus.text = "BASTÃO: desconectado"
+                    b.tvStatus.setTextColor(ContextCompat.getColor(this, R.color.vermelho))
+                }
+            }
+            .setNegativeButton("CANCELAR", null)
+            .show()
+    }
+
     private fun onStatus(conectado: Boolean, msg: String) {
+        bastaoConectado = conectado
         b.tvStatus.text = msg
         b.tvStatus.setTextColor(
             ContextCompat.getColor(this, if (conectado) R.color.verde else R.color.vermelho)

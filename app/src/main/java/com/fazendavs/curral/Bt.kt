@@ -20,14 +20,17 @@ object Bt {
         onStatus: (Boolean, String) -> Unit,
         addrKey: String = "bastaoAddr",
         nomesMatch: List<String> = listOf("AT05", "RFID"),
-        fallbackUnico: Boolean = true
+        fallbackUnico: Boolean = true,
+        excluirAddr: String = ""
     ): BtSpp? {
         if (ad == null || !ad.isEnabled) return null
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
             ContextCompat.checkSelfPermission(ctx, Manifest.permission.BLUETOOTH_CONNECT)
             != PackageManager.PERMISSION_GRANTED
         ) return null
-        val pareados = try { ad.bondedDevices.toList() } catch (e: Exception) { return null }
+        var pareados = try { ad.bondedDevices.toList() } catch (e: Exception) { return null }
+        // Nao deixa o bastao e a balanca pegarem o mesmo aparelho
+        if (excluirAddr.isNotBlank()) pareados = pareados.filter { it.address != excluirAddr }
         if (pareados.isEmpty()) return null
 
         val salvo = prefs.getString(addrKey, "") ?: ""
