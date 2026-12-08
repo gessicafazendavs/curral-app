@@ -44,6 +44,8 @@ class PesagemActivity : AppCompatActivity() {
     private var ultimoChip = ""
     private var ultimoChipMs = 0L
 
+    private val chipsCadastrados = HashSet<String>()
+
     private val cal = Calendar.getInstance()
     private var tipo = "pesagem"
 
@@ -83,6 +85,13 @@ class PesagemActivity : AppCompatActivity() {
         b.btnData.setOnClickListener { escolherData() }
 
         atualizarContador()
+
+        // Chips ja cadastrados (pra recusar entrada duplicada)
+        val cache = prefs.getString("chipsCache", "") ?: ""
+        if (cache.isNotBlank()) chipsCadastrados.addAll(cache.split(",").filter { it.isNotBlank() })
+        Chips.atualizar(this) { novos ->
+            runOnUiThread { chipsCadastrados.clear(); chipsCadastrados.addAll(novos) }
+        }
     }
 
     private fun atualizarData() {
@@ -156,6 +165,13 @@ class PesagemActivity : AppCompatActivity() {
 
         if (animais.any { it.chip == chip }) {
             toast("Chip já no lote")
+            return
+        }
+        // Na ENTRADA, recusa chip que ja esta cadastrado (senao duplica o animal)
+        if (tipo == "entrada" && chipsCadastrados.contains(chip)) {
+            toast("⚠ CHIP JÁ CADASTRADO — animal já existe")
+            b.tvStatus.text = "⚠ CHIP JÁ CADASTRADO"
+            b.tvStatus.setTextColor(ContextCompat.getColor(this, R.color.vermelho))
             return
         }
         animais.add(Animal(chip))
