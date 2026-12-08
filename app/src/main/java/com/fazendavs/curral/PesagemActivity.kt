@@ -1,0 +1,281 @@
+package com.fazendavs.curral
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothManager
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.media.AudioManager
+import android.media.ToneGenerator
+import android.os.Build
+import android.os.Bundle
+import android.text.InputType
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
+import androidx.recyclerview.widget.LinearLayoutManager
+import com.fazendavs.curral.databinding.ActivityPesagemBinding
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+@SuppressLint("MissingPermission")
+class PesagemActivity : AppCompatActivity() {
+
+    private lateinit var b: ActivityPesagemBinding
+    private val animais = mutableListOf<Animal>()
+    private lateinit var adapter: AnimalAdapter
+
+    private var btAdapter: BluetoothAdapter? = null
+    private var spp: BtSpp? = null
+
+    private var ultimoChip = ""
+    private var ultimoChipMs = 0L
+
+    private val prefs by lazy { getSharedPreferences("curral", Context.MODE_PRIVATE) }
+
+    private val pedirPermissao = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { escolherDispositivo() }
+
+    private val ligarBt = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { conectarFluxo() }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        b = ActivityPesagemBinding.inflate(layoutInflater)
+        setContentView(b.root)
+
+        adapter = AnimalAdapter(animais) { pos -> removerAnimal(pos) }
+        b.rvAnimais.layoutManager = LinearLayoutManager(this)
+        b.rvAnimais.adapter = adapter
+
+        val bm = getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
+        btAdapter = bm?.adapter
+
+        b.btnConectar.setOnClickListener { conectarFluxo() }
+        b.btnLimpar.setOnClickListener { limparLote() }
+        b.btnFechar.setOnClickListener { fecharLote() }
+        b.btnConfig.setOnClickListener { abrirConfig() }
+
+        atualizarContador()
+    }
+
+    // ---------- Conexao ----------
+    private fun conectarFluxo() {
+        val ad = btAdapter
+        if (ad == null) { toast("Este aparelho nao tem Bluetooth"); return }
+        if (!ad.isEnabled) {
+            ligarBt.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE))
+            return
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT)
+                != PackageManager.PERMISSION_GRANTED) {
+                pedirPermissao.launch(arrayOf(
+                    Manifest.permission.BLUETOOTH_CONNECT,
+                    Manifest.permission.BLUETOOTH_SCAN))
+                return
+            }
+        }
+        escolherDispositivo()
+    }
+
+    private fun escolherDispositivo() {
+        val ad = btAdapter ?: return
+        val pareados = try { ad.bondedDevices.toList() } catch (e: Exception) { emptyList() }
+        if (pareados.isEmpty()) {
+            AlertDialog.Builder(this)
+                .setTitle("Nenhum aparelho pareado")
+                .setMessage("Primeiro pareie o bastão nas configurações de Bluetooth do celular, depois volte aqui.")
+                .setPositiveButton("OK", null).show()
+            return
+        }
+        val nomes = pareados.map { "${it.name ?: "?"}\n${it.address}" }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("Escolha o bastão")
+            .setItems(nomes) { _, i ->
+                b.tvStatus.text = "Conectando..."
+                spp = BtSpp(ad, ::onLinha, ::onStatus)
+                spp?.connect(pareados[i])
+            }.show()
+    }
+
+    private fun onStatus(conectado: Boolean, msg: String) {
+        b.tvStatus.text = msg
+        b.tvStatus.setTextColor(
+            ContextCompat.getColor(this, if (conectado) R.color.verde else R.color.vermelho)
+        )
+    }
+
+    // ---------- Leitura do chip ----------
+    private fun onLinha(linha: String) {
+        val digitos = linha.filter { it.isDigit() }
+        if (digitos.length !in 14..16) return  // ignora cabecalho / lixo
+        val chip = digitos
+        val agora = System.currentTimeMillis()
+        if (chip == ultimoChip && agora - ultimoChipMs < 2000) return
+        ultimoChip = chip
+        ultimoChipMs = agora
+
+        if (animais.any { it.chip == chip }) {
+            toast("Chip já no lote")
+            return
+        }
+        animais.add(Animal(chip))
+        adapter.notifyItemInserted(animais.size - 1)
+        b.rvAnimais.scrollToPosition(animais.size - 1)
+        atualizarContador()
+        beep()
+    }
+
+    private fun beep() {
+        try {
+            ToneGenerator(AudioManager.STREAM_MUSIC, 80)
+                .startTone(ToneGenerator.TONE_PROP_BEEP, 150)
+        } catch (_: Exception) {}
+    }
+
+    // ---------- Lote ----------
+    private fun removerAnimal(pos: Int) {
+        if (pos < 0 || pos >= animais.size) return
+        animais.removeAt(pos)
+        adapter.notifyItemRemoved(pos)
+        adapter.notifyItemRangeChanged(pos, animais.size - pos)
+        atualizarContador()
+    }
+
+    private fun limparLote() {
+        if (animais.isEmpty()) return
+        AlertDialog.Builder(this)
+            .setTitle("Limpar lote")
+            .setMessage("Apagar todos os ${animais.size} animais da lista?")
+            .setPositiveButton("Apagar") { _, _ ->
+                animais.clear(); adapter.notifyDataSetChanged(); atualizarContador()
+            }
+            .setNegativeButton("Não", null).show()
+    }
+
+    private fun atualizarContador() {
+        b.tvContador.text = "Animais: ${animais.size}"
+    }
+
+    private fun fecharLote() {
+        if (animais.isEmpty()) { toast("Nenhum animal no lote"); return }
+        val semPeso = animais.count { it.peso.isBlank() }
+        val msg = if (semPeso > 0)
+            "Enviar ${animais.size} animais? ($semPeso sem peso)"
+        else "Enviar ${animais.size} animais?"
+        AlertDialog.Builder(this)
+            .setTitle("Fechar lote")
+            .setMessage(msg)
+            .setPositiveButton("Enviar") { _, _ -> enviar() }
+            .setNegativeButton("Não", null).show()
+    }
+
+    private fun enviar() {
+        val url = prefs.getString("url", "") ?: ""
+        if (url.isBlank()) { abrirConfig(); toast("Configure o endereço do sistema"); return }
+        val fazenda = prefs.getString("fazenda", "") ?: ""
+        val token = prefs.getString("token", "") ?: ""
+
+        val body = JSONObject()
+        body.put("fazenda", fazenda)
+        body.put("data", SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).format(Date()))
+        val arr = JSONArray()
+        for (a in animais) {
+            val o = JSONObject()
+            o.put("chip", a.chip)
+            o.put("peso", a.peso.replace(",", ".").toDoubleOrNull() ?: 0.0)
+            arr.put(o)
+        }
+        body.put("animais", arr)
+
+        b.btnFechar.isEnabled = false
+        b.tvStatus.text = "Enviando lote..."
+        Thread {
+            val ok = postJson(url, token, body.toString())
+            runOnUiThread {
+                b.btnFechar.isEnabled = true
+                if (ok) {
+                    toast("Lote enviado!")
+                    animais.clear(); adapter.notifyDataSetChanged(); atualizarContador()
+                } else {
+                    toast("Falha ao enviar. O lote continua salvo, tente de novo.")
+                }
+            }
+        }.start()
+    }
+
+    private fun postJson(urlStr: String, token: String, json: String): Boolean {
+        var conn: HttpURLConnection? = null
+        return try {
+            conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                connectTimeout = 15000
+                readTimeout = 15000
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json")
+                if (token.isNotBlank()) setRequestProperty("Authorization", "Bearer $token")
+            }
+            conn.outputStream.use { it.write(json.toByteArray(Charsets.UTF_8)) }
+            conn.responseCode in 200..299
+        } catch (e: Exception) {
+            false
+        } finally {
+            conn?.disconnect()
+        }
+    }
+
+    // ---------- Config ----------
+    private fun abrirConfig() {
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(48, 24, 48, 0)
+        }
+        val etUrl = EditText(this).apply {
+            hint = "Endereço do sistema (https://...)"
+            setText(prefs.getString("url", ""))
+            inputType = InputType.TYPE_TEXT_VARIATION_URI
+        }
+        val etFazenda = EditText(this).apply {
+            hint = "Fazenda"
+            setText(prefs.getString("fazenda", ""))
+        }
+        val etToken = EditText(this).apply {
+            hint = "Token (opcional)"
+            setText(prefs.getString("token", ""))
+        }
+        container.addView(etUrl); container.addView(etFazenda); container.addView(etToken)
+        AlertDialog.Builder(this)
+            .setTitle("Configuração")
+            .setView(container)
+            .setPositiveButton("Salvar") { _, _ ->
+                prefs.edit()
+                    .putString("url", etUrl.text.toString().trim())
+                    .putString("fazenda", etFazenda.text.toString().trim())
+                    .putString("token", etToken.text.toString().trim())
+                    .apply()
+                toast("Configuração salva")
+            }
+            .setNegativeButton("Cancelar", null).show()
+    }
+
+    private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
+
+    override fun onDestroy() {
+        super.onDestroy()
+        spp?.stop()
+    }
+}
