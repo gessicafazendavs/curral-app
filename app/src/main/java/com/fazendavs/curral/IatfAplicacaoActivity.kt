@@ -198,6 +198,7 @@ class IatfAplicacaoActivity : AppCompatActivity() {
         val fazenda = prefs.getString("fazenda", "") ?: ""
         val token = prefs.getString("token", "") ?: ""
         val lote = b.etLote.text.toString().trim()
+        val dataYmd = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(cal.time)
 
         val total = animais.size
         val sim = animais.count { it.aplicado }
@@ -206,7 +207,7 @@ class IatfAplicacaoActivity : AppCompatActivity() {
         val body = JSONObject()
         body.put("fazenda", fazenda)
         body.put("tipo", tipo)
-        body.put("data", SimpleDateFormat("yyyy-MM-dd", Locale.US).format(cal.time))
+        body.put("data", dataYmd)
         body.put("registradoEm", SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).format(Date()))
         body.put("lote", lote)
         body.put("total", total)
@@ -228,9 +229,12 @@ class IatfAplicacaoActivity : AppCompatActivity() {
             runOnUiThread {
                 b.btnSalvar.isEnabled = true
                 if (ok) {
+                    // Guarda a data deste manejo pro protocolo (alertas de proximas acoes)
+                    IatfStore.registrar(this, lote, tipo, dataYmd)
+                    val prox = proximaAcaoMsg(lote)
                     AlertDialog.Builder(this)
                         .setTitle("ENVIADO!")
-                        .setMessage("TOTAL: $total\nSIM: $sim\nNÃO: $nao")
+                        .setMessage("TOTAL: $total\nSIM: $sim\nNÃO: $nao" + prox)
                         .setPositiveButton("OK") { _, _ ->
                             animais.clear(); adapter.notifyDataSetChanged(); atualizarTotais()
                             b.etLote.setText("")
@@ -242,6 +246,11 @@ class IatfAplicacaoActivity : AppCompatActivity() {
                 }
             }
         }.start()
+    }
+
+    private fun proximaAcaoMsg(lote: String): String {
+        val linhas = IatfStore.alertas(this).filter { it.contains("LOTE $lote —") }
+        return if (linhas.isEmpty()) "" else "\n\nPRÓXIMAS DATAS:\n" + linhas.joinToString("\n")
     }
 
     private fun postJson(urlStr: String, token: String, json: String): Boolean {

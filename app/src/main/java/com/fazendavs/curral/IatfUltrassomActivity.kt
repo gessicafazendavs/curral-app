@@ -214,6 +214,7 @@ class IatfUltrassomActivity : AppCompatActivity() {
         val fazenda = prefs.getString("fazenda", "") ?: ""
         val token = prefs.getString("token", "") ?: ""
         val lote = b.etLote.text.toString().trim()
+        val dataYmd = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(cal.time)
 
         val total = animais.size
         val prenhas = animais.count { it.prenha }
@@ -222,7 +223,7 @@ class IatfUltrassomActivity : AppCompatActivity() {
         val body = JSONObject()
         body.put("fazenda", fazenda)
         body.put("tipo", "iatf_ultrassom")
-        body.put("data", SimpleDateFormat("yyyy-MM-dd", Locale.US).format(cal.time))
+        body.put("data", dataYmd)
         body.put("registradoEm", SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).format(Date()))
         body.put("lote", lote)
         body.put("total", total)
@@ -244,7 +245,8 @@ class IatfUltrassomActivity : AppCompatActivity() {
             runOnUiThread {
                 b.btnSalvar.isEnabled = true
                 if (ok) {
-                    mostrarResumoEFinalizar(total, prenhas, vazias)
+                    IatfStore.registrar(this, lote, "iatf_ultrassom", dataYmd)
+                    mostrarResumoEFinalizar(lote, total, prenhas, vazias)
                 } else {
                     toast("FALHA AO ENVIAR. A LISTA CONTINUA SALVA, TENTE DE NOVO.")
                 }
@@ -252,15 +254,22 @@ class IatfUltrassomActivity : AppCompatActivity() {
         }.start()
     }
 
-    private fun mostrarResumoEFinalizar(total: Int, prenhas: Int, vazias: Int) {
+    private fun mostrarResumoEFinalizar(lote: String, total: Int, prenhas: Int, vazias: Int) {
         val pp = if (total > 0) prenhas * 100.0 / total else 0.0
         val pv = if (total > 0) vazias * 100.0 / total else 0.0
+        val parto = IatfStore.janelaParto(this, lote)
+        val partoTxt = if (parto != null)
+            "\n\nESTE LOTE VAI PARIR DE ${parto.first} A ${parto.second}\n(as prenhas)"
+        else
+            "\n\n(parto: sem data de inseminação deste lote neste aparelho)"
         AlertDialog.Builder(this)
             .setTitle("ULTRASSOM ENVIADO!")
             .setMessage(
+                "LOTE: $lote\n" +
                 "TOTAL DE ANIMAIS: $total\n\n" +
                 "PRENHAS: $prenhas  (${pct(pp)})\n" +
-                "VAZIAS: $vazias  (${pct(pv)})"
+                "VAZIAS: $vazias  (${pct(pv)})" +
+                partoTxt
             )
             .setPositiveButton("OK") { _, _ ->
                 animais.clear(); adapter.notifyDataSetChanged(); atualizarTotais()
