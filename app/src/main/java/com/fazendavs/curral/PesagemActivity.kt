@@ -118,7 +118,8 @@ class PesagemActivity : AppCompatActivity() {
             addrKey = "balancaAddr",
             nomesMatch = listOf("EASY", "AÇORES", "ACORES", "HD EASY"),
             fallbackUnico = false,
-            evitarNomes = listOf("AT05", "RFID")
+            evitarNomes = listOf("AT05", "RFID"),
+            onRaw = ::onBalancaRaw
         )
     }
 
@@ -164,9 +165,13 @@ class PesagemActivity : AppCompatActivity() {
                 prefs.edit().putString("balancaAddr", addr).apply()
                 b.tvPesoBalanca.text = "BALANÇA: conectando..."
                 sppBalanca?.stop()
-                sppBalanca = BtSpp(ad, ::onBalancaLinha, ::onBalancaStatus)
+                sppBalanca = BtSpp(ad, ::onBalancaLinha, ::onBalancaStatus, ::onBalancaRaw)
                 sppBalanca?.connect(pareados[i])
             }.show()
+    }
+
+    private fun onBalancaRaw(preview: String) {
+        b.tvBalancaRaw.text = "balança: " + preview.take(70)
     }
 
     private fun nomeAparelho(addr: String): String {

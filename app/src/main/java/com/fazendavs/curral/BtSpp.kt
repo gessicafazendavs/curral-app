@@ -17,7 +17,8 @@ import java.util.UUID
 class BtSpp(
     private val adapter: BluetoothAdapter,
     private val onLine: (String) -> Unit,
-    private val onStatus: (Boolean, String) -> Unit
+    private val onStatus: (Boolean, String) -> Unit,
+    private val onRaw: ((String) -> Unit)? = null
 ) {
     private val SPP_UUID: UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
     private val main = Handler(Looper.getMainLooper())
@@ -77,6 +78,16 @@ class BtSpp(
                 if (running) post(false, "Conexao encerrada")
                 break
             }
+            // Espiao: mostra exatamente os bytes recebidos (ascii + hex dos invisiveis)
+            onRaw?.let { cb ->
+                val prev = buildString {
+                    for (i in 0 until minOf(n, 24)) {
+                        val v = buf[i].toInt() and 0xFF
+                        if (v in 32..126) append(v.toChar()) else append("[%02X]".format(v))
+                    }
+                }
+                main.post { cb(prev) }
+            }
             synchronized(lock) {
                 for (i in 0 until n) {
                     val code = buf[i].toInt() and 0xFF
@@ -87,6 +98,7 @@ class BtSpp(
                     } else if (code in 32..126) {
                         // So texto imprimivel (digitos do peso/chip); ignora lixo binario
                         sb.append(c)
+                        if (sb.length > 40) emitirTravado()   // trava de seguranca: fluxo sem fim
                     }
                 }
                 lastByteMs = System.currentTimeMillis()

@@ -23,7 +23,8 @@ object Bt {
         fallbackUnico: Boolean = true,
         excluirAddr: String = "",
         // Por padrao (bastao) nunca conecta na balanca EASY/Açores. A balanca passa a sua propria lista.
-        evitarNomes: List<String> = listOf("EASY", "AÇORES", "ACORES")
+        evitarNomes: List<String> = listOf("EASY", "AÇORES", "ACORES"),
+        onRaw: ((String) -> Unit)? = null
     ): BtSpp? {
         if (ad == null || !ad.isEnabled) return null
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
@@ -47,7 +48,7 @@ object Bt {
         // Conserta o endereco salvo se estava apontando pro aparelho errado
         if (alvo.address != salvo) prefs.edit().putString(addrKey, alvo.address).apply()
 
-        val spp = BtSpp(ad, onLinha, onStatus)
+        val spp = BtSpp(ad, onLinha, onStatus, onRaw)
         spp.connect(alvo)
         return spp
     }
