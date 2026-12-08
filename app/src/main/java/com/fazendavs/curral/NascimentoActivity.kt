@@ -36,7 +36,7 @@ class NascimentoActivity : AppCompatActivity() {
     private var btAdapter: BluetoothAdapter? = null
     private var spp: BtSpp? = null
     private val cal = Calendar.getInstance()
-    private var campoAtivo: EditText? = null
+    private val chipsCadastrados = HashSet<String>()
     private var ultimoChip = ""
     private var ultimoChipMs = 0L
 
@@ -58,16 +58,58 @@ class NascimentoActivity : AppCompatActivity() {
         val bm = getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
         btAdapter = bm?.adapter
 
-        campoAtivo = b.etChipMae
-        b.etChipMae.setOnFocusChangeListener { _, f -> if (f) campoAtivo = b.etChipMae }
-        b.etChipFilho.setOnFocusChangeListener { _, f -> if (f) campoAtivo = b.etChipFilho }
-
         b.btnConectar.setOnClickListener { conectarFluxo() }
         b.btnConfig.setOnClickListener { abrirConfig() }
         b.btnData.setOnClickListener { escolherData() }
         b.btnSalvar.setOnClickListener { salvar() }
 
         atualizarData()
+        carregarChipsLocal()
+        atualizarChipsInfo()
+        baixarChips()
+    }
+
+    // ---------- Registro de chips cadastrados ----------
+    private fun carregarChipsLocal() {
+        chipsCadastrados.clear()
+        val txt = prefs.getString("chipsCache", "") ?: ""
+        if (txt.isNotBlank()) chipsCadastrados.addAll(txt.split(",").filter { it.isNotBlank() })
+    }
+
+    private fun atualizarChipsInfo() {
+        b.tvChipsInfo.text = if (chipsCadastrados.isEmpty())
+            "Passe o bastão: chip cadastrado vira MÃE, chip novo vira FILHO. (lista de chips ainda não carregada)"
+        else
+            "Passe o bastão: chip cadastrado vira MÃE, chip novo vira FILHO. (${chipsCadastrados.size} chips cadastrados)"
+    }
+
+    private fun baixarChips() {
+        val url = prefs.getString("chipsUrl", "") ?: ""
+        if (url.isBlank()) return
+        Thread {
+            try {
+                val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 10000; readTimeout = 10000
+                }
+                if (conn.responseCode in 200..299) {
+                    val resp = conn.inputStream.bufferedReader().use { it.readText() }
+                    val arr = org.json.JSONArray(resp)
+                    val novos = HashSet<String>()
+                    for (i in 0 until arr.length()) {
+                        val c = arr.get(i)
+                        val chip = if (c is org.json.JSONObject) c.optString("chip") else c.toString()
+                        if (chip.isNotBlank()) novos.add(chip)
+                    }
+                    conn.disconnect()
+                    if (novos.isNotEmpty()) {
+                        prefs.edit().putString("chipsCache", novos.joinToString(",")).apply()
+                        runOnUiThread {
+                            chipsCadastrados.clear(); chipsCadastrados.addAll(novos); atualizarChipsInfo()
+                        }
+                    }
+                } else conn.disconnect()
+            } catch (_: Exception) { }
+        }.start()
     }
 
     private fun atualizarData() {
@@ -130,7 +172,13 @@ class NascimentoActivity : AppCompatActivity() {
         val agora = System.currentTimeMillis()
         if (digitos == ultimoChip && agora - ultimoChipMs < 1500) return
         ultimoChip = digitos; ultimoChipMs = agora
-        (campoAtivo ?: b.etChipMae).setText(digitos)
+
+        when {
+            chipsCadastrados.contains(digitos) -> b.etChipMae.setText(digitos)   // ja cadastrado = mae
+            chipsCadastrados.isNotEmpty() -> b.etChipFilho.setText(digitos)       // chip novo = filho
+            b.etChipMae.text.isBlank() -> b.etChipMae.setText(digitos)            // lista nao carregada: mae primeiro
+            else -> b.etChipFilho.setText(digitos)
+        }
         beep()
     }
 
@@ -210,15 +258,20 @@ class NascimentoActivity : AppCompatActivity() {
             hint = "Fazenda"; setText(prefs.getString("fazenda", "")) }
         val etToken = EditText(this).apply {
             hint = "Token (opcional)"; setText(prefs.getString("token", "")) }
-        container.addView(etUrl); container.addView(etFazenda); container.addView(etToken)
+        val etChips = EditText(this).apply {
+            hint = "Endereço da lista de chips (opcional)"
+            setText(prefs.getString("chipsUrl", "")); inputType = InputType.TYPE_TEXT_VARIATION_URI }
+        container.addView(etUrl); container.addView(etFazenda); container.addView(etToken); container.addView(etChips)
         AlertDialog.Builder(this)
             .setTitle("Configuração").setView(container)
             .setPositiveButton("Salvar") { _, _ ->
                 prefs.edit()
                     .putString("url", etUrl.text.toString().trim())
                     .putString("fazenda", etFazenda.text.toString().trim())
-                    .putString("token", etToken.text.toString().trim()).apply()
+                    .putString("token", etToken.text.toString().trim())
+                    .putString("chipsUrl", etChips.text.toString().trim()).apply()
                 toast("Configuração salva")
+                baixarChips()
             }.setNegativeButton("Cancelar", null).show()
     }
 
