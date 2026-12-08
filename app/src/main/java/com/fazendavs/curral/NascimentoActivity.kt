@@ -184,9 +184,17 @@ class NascimentoActivity : AppCompatActivity() {
         ultimoChip = digitos; ultimoChipMs = agora
 
         when {
-            chipsCadastrados.contains(digitos) -> b.etChipMae.setText(digitos)   // ja cadastrado = mae
-            chipsCadastrados.isNotEmpty() -> b.etChipFilho.setText(digitos)       // chip novo = filho
-            b.etChipMae.text.isBlank() -> b.etChipMae.setText(digitos)            // lista nao carregada: mae primeiro
+            chipsCadastrados.contains(digitos) -> {   // ja registrado = MAE (nunca filho)
+                b.etChipMae.setText(digitos)
+                b.tvStatus.text = "CHIP REGISTRADO → MÃE"
+                b.tvStatus.setTextColor(ContextCompat.getColor(this, R.color.verde))
+            }
+            chipsCadastrados.isNotEmpty() -> {          // nao registrado = FILHO (chip novo ou que deu saida)
+                b.etChipFilho.setText(digitos)
+                b.tvStatus.text = "CHIP NOVO → FILHO"
+                b.tvStatus.setTextColor(ContextCompat.getColor(this, R.color.verde))
+            }
+            b.etChipMae.text.isBlank() -> b.etChipMae.setText(digitos)   // lista nao carregada: mae primeiro
             else -> b.etChipFilho.setText(digitos)
         }
         beep()
@@ -209,6 +217,11 @@ class NascimentoActivity : AppCompatActivity() {
         }
         if (chipMae.isBlank()) { toast("Leia o chip da mãe"); return }
         if (chipFilho.isBlank()) { toast("Leia o chip do filho"); return }
+        // O FILHO só pode ser chip novo (ou que já deu saída). Chip registrado NÃO pode ser filho.
+        if (chipsCadastrados.isNotEmpty() && chipsCadastrados.contains(chipFilho)) {
+            toast("⚠ CHIP DO FILHO JÁ REGISTRADO — use um chip novo"); return
+        }
+        if (chipMae == chipFilho) { toast("Mãe e filho não podem ter o mesmo chip"); return }
         if ((peso.replace(",", ".").toDoubleOrNull() ?: 0.0) <= 0.0) { toast("Digite o peso do bezerro"); return }
         if (sexo.isBlank()) { toast("Selecione Macho ou Fêmea"); return }
         if (nascimentos.any { it.chipFilho == chipFilho }) { toast("Esse filho já está no lote"); return }
@@ -255,6 +268,7 @@ class NascimentoActivity : AppCompatActivity() {
                 b.tvStatus.text = "ENVIADO E SALVO"
                 Aviso.grande(this, "✔\nENVIADO E SALVO\n$qtd NASCIMENTOS")
                 beep()
+                b.root.postDelayed({ if (!isFinishing) finish() }, 1900)  // fecha a tela
             } else {
                 b.tvStatus.text = "FALHA AO ENVIAR"
                 toast("Falha ao enviar. O lote continua salvo, tente de novo.")
