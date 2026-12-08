@@ -169,9 +169,17 @@ class PesagemActivity : AppCompatActivity() {
             }.show()
     }
 
+    private fun nomeAparelho(addr: String): String {
+        if (addr.isBlank()) return "?"
+        val ad = btAdapter ?: return addr
+        return try { ad.bondedDevices.firstOrNull { it.address == addr }?.name ?: addr }
+        catch (e: Exception) { addr }
+    }
+
     private fun menuBalancaConectada() {
+        val nome = nomeAparelho(prefs.getString("balancaAddr", "") ?: "")
         AlertDialog.Builder(this)
-            .setTitle("BALANÇA CONECTADA")
+            .setTitle("BALANÇA: $nome")
             .setItems(arrayOf("TROCAR DE APARELHO", "DESCONECTAR")) { _, i ->
                 if (i == 0) escolherBalanca()
                 else {
@@ -282,8 +290,9 @@ class PesagemActivity : AppCompatActivity() {
     }
 
     private fun menuBastaoConectado() {
+        val nome = nomeAparelho(prefs.getString("bastaoAddr", "") ?: "")
         AlertDialog.Builder(this)
-            .setTitle("BASTÃO CONECTADO")
+            .setTitle("BASTÃO: $nome")
             .setItems(arrayOf("TROCAR DE APARELHO", "DESCONECTAR")) { _, i ->
                 if (i == 0) escolherDispositivo()
                 else {
