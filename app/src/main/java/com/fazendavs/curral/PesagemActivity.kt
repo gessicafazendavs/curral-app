@@ -77,6 +77,8 @@ class PesagemActivity : AppCompatActivity() {
 
         b.btnConectar.setOnClickListener { conectarFluxo() }
         b.btnBalanca.setOnClickListener { conectarBalancaFluxo() }
+        corBotao(b.btnConectar, false)   // comeca vermelho (desconectado)
+        corBotao(b.btnBalanca, false)
         b.btnLimpar.setOnClickListener { limparLote() }
         b.btnFechar.setOnClickListener { fecharLote() }
         b.btnConfig.setOnClickListener { abrirConfig() }
@@ -144,6 +146,7 @@ class PesagemActivity : AppCompatActivity() {
 
     private fun onBalancaStatus(conectado: Boolean, msg: String) {
         b.tvPesoBalanca.text = if (conectado) "BALANÇA: 0 kg (aguardando)" else "BALANÇA: $msg"
+        corBotao(b.btnBalanca, conectado)
     }
 
     private fun onBalancaLinha(linha: String) {
@@ -230,6 +233,14 @@ class PesagemActivity : AppCompatActivity() {
         b.tvStatus.setTextColor(
             ContextCompat.getColor(this, if (conectado) R.color.verde else R.color.vermelho)
         )
+        corBotao(b.btnConectar, conectado)
+    }
+
+    private fun corBotao(btn: android.widget.Button, conectado: Boolean) {
+        btn.backgroundTintList = ContextCompat.getColorStateList(
+            this, if (conectado) R.color.verde else R.color.vermelho
+        )
+        btn.setTextColor(0xFFFFFFFF.toInt())
     }
 
     // ---------- Leitura do chip ----------

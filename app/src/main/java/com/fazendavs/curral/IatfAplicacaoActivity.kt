@@ -72,6 +72,8 @@ class IatfAplicacaoActivity : AppCompatActivity() {
         tipo = intent.getStringExtra("tipo") ?: "iatf_implante"
 
         b.btnConectar.setOnClickListener { conectarFluxo() }
+        b.btnConectar.backgroundTintList = ContextCompat.getColorStateList(this, R.color.vermelho)
+        b.btnConectar.setTextColor(0xFFFFFFFF.toInt())
         b.btnConfig.setOnClickListener { abrirConfig() }
         b.btnData.setOnClickListener { escolherData() }
         b.btnSalvar.setOnClickListener { salvar() }
@@ -136,6 +138,9 @@ class IatfAplicacaoActivity : AppCompatActivity() {
         b.tvStatus.text = msg
         b.tvStatus.setTextColor(
             ContextCompat.getColor(this, if (conectado) R.color.verde else R.color.vermelho))
+        b.btnConectar.backgroundTintList =
+            ContextCompat.getColorStateList(this, if (conectado) R.color.verde else R.color.vermelho)
+        b.btnConectar.setTextColor(0xFFFFFFFF.toInt())
     }
 
     // ---------- Leitura do chip ----------

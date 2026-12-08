@@ -69,6 +69,8 @@ class NascimentoActivity : AppCompatActivity() {
         b.rvNascimentos.adapter = adapter
 
         b.btnConectar.setOnClickListener { conectarFluxo() }
+        b.btnConectar.backgroundTintList = ContextCompat.getColorStateList(this, R.color.vermelho)
+        b.btnConectar.setTextColor(0xFFFFFFFF.toInt())
         b.btnConfig.setOnClickListener { abrirConfig() }
         b.btnData.setOnClickListener { escolherData() }
         b.btnConfirmar.setOnClickListener { confirmar() }
@@ -185,6 +187,9 @@ class NascimentoActivity : AppCompatActivity() {
         b.tvStatus.text = msg
         b.tvStatus.setTextColor(
             ContextCompat.getColor(this, if (conectado) R.color.verde else R.color.vermelho))
+        b.btnConectar.backgroundTintList =
+            ContextCompat.getColorStateList(this, if (conectado) R.color.verde else R.color.vermelho)
+        b.btnConectar.setTextColor(0xFFFFFFFF.toInt())
     }
 
     private fun onLinha(linha: String) {
