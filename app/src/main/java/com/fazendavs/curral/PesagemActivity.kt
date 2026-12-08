@@ -41,6 +41,9 @@ class PesagemActivity : AppCompatActivity() {
     private var btAdapter: BluetoothAdapter? = null
     private var spp: BtSpp? = null
 
+    private var sppBalanca: BtSpp? = null
+    private var pesoBalanca = 0.0
+
     private var ultimoChip = ""
     private var ultimoChipMs = 0L
 
@@ -72,6 +75,7 @@ class PesagemActivity : AppCompatActivity() {
         btAdapter = bm?.adapter
 
         b.btnConectar.setOnClickListener { conectarFluxo() }
+        b.btnBalanca.setOnClickListener { conectarBalancaFluxo() }
         b.btnLimpar.setOnClickListener { limparLote() }
         b.btnFechar.setOnClickListener { fecharLote() }
         b.btnConfig.setOnClickListener { abrirConfig() }
@@ -93,8 +97,70 @@ class PesagemActivity : AppCompatActivity() {
             runOnUiThread { chipsCadastrados.clear(); chipsCadastrados.addAll(novos) }
         }
 
-        // Tenta conectar o bastao automaticamente
+        // Tenta conectar o bastao e a balanca automaticamente
         spp = Bt.autoConectar(this, btAdapter, prefs, ::onLinha, ::onStatus)
+        sppBalanca = Bt.autoConectar(
+            this, btAdapter, prefs, ::onBalancaLinha, ::onBalancaStatus,
+            addrKey = "balancaAddr", nomesMatch = listOf(), fallbackUnico = false
+        )
+    }
+
+    // ---------- Balanca ----------
+    private fun conectarBalancaFluxo() {
+        val ad = btAdapter
+        if (ad == null) { toast("Este aparelho nao tem Bluetooth"); return }
+        if (!ad.isEnabled) { ligarBt.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE)); return }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT)
+            != PackageManager.PERMISSION_GRANTED) {
+            pedirPermissao.launch(arrayOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN))
+            return
+        }
+        escolherBalanca()
+    }
+
+    private fun escolherBalanca() {
+        val ad = btAdapter ?: return
+        val pareados = try { ad.bondedDevices.toList() } catch (e: Exception) { emptyList() }
+        if (pareados.isEmpty()) {
+            AlertDialog.Builder(this)
+                .setTitle("Nenhum aparelho pareado")
+                .setMessage("Primeiro pareie a balança no Bluetooth do celular, depois volte aqui.")
+                .setPositiveButton("OK", null).show()
+            return
+        }
+        val nomes = pareados.map { "${it.name ?: "?"}\n${it.address}" }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("Escolha a BALANÇA")
+            .setItems(nomes) { _, i ->
+                prefs.edit().putString("balancaAddr", pareados[i].address).apply()
+                b.tvPesoBalanca.text = "BALANÇA: conectando..."
+                sppBalanca?.stop()
+                sppBalanca = BtSpp(ad, ::onBalancaLinha, ::onBalancaStatus)
+                sppBalanca?.connect(pareados[i])
+            }.show()
+    }
+
+    private fun onBalancaStatus(conectado: Boolean, msg: String) {
+        b.tvPesoBalanca.text = if (conectado) "BALANÇA: 0 kg (aguardando)" else "BALANÇA: $msg"
+    }
+
+    private fun onBalancaLinha(linha: String) {
+        runOnUiThread {
+            b.tvBalancaRaw.text = "balança enviou: " + linha.trim().take(70)
+            val p = parsePesoBalanca(linha)
+            if (p != null && p > 0) {
+                pesoBalanca = p
+                b.tvPesoBalanca.text = "BALANÇA: ${fmtKg(p)} kg"
+            }
+        }
+    }
+
+    /** Extrai o peso do texto cru que a balanca manda (pega o ultimo numero). */
+    private fun parsePesoBalanca(linha: String): Double? {
+        val nums = Regex("[-+]?\\d{1,5}(?:[.,]\\d{1,3})?").findAll(linha).map { it.value }.toList()
+        if (nums.isEmpty()) return null
+        return nums.last().replace(",", ".").toDoubleOrNull()
     }
 
     private fun atualizarData() {
@@ -178,7 +244,9 @@ class PesagemActivity : AppCompatActivity() {
             beep()
             return
         }
-        animais.add(Animal(chip))
+        val novo = Animal(chip)
+        if (pesoBalanca > 0) novo.peso = fmtKg(pesoBalanca)  // peso da balanca ja entra
+        animais.add(novo)
         adapter.notifyItemInserted(animais.size - 1)
         b.rvAnimais.scrollToPosition(animais.size - 1)
         atualizarContador()
@@ -368,5 +436,6 @@ class PesagemActivity : AppCompatActivity() {
     override fun onDestroy() {
         super.onDestroy()
         spp?.stop()
+        sppBalanca?.stop()
     }
 }

@@ -17,7 +17,10 @@ object Bt {
         ad: BluetoothAdapter?,
         prefs: SharedPreferences,
         onLinha: (String) -> Unit,
-        onStatus: (Boolean, String) -> Unit
+        onStatus: (Boolean, String) -> Unit,
+        addrKey: String = "bastaoAddr",
+        nomesMatch: List<String> = listOf("AT05", "RFID"),
+        fallbackUnico: Boolean = true
     ): BtSpp? {
         if (ad == null || !ad.isEnabled) return null
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
@@ -27,14 +30,12 @@ object Bt {
         val pareados = try { ad.bondedDevices.toList() } catch (e: Exception) { return null }
         if (pareados.isEmpty()) return null
 
-        val salvo = prefs.getString("bastaoAddr", "") ?: ""
+        val salvo = prefs.getString(addrKey, "") ?: ""
         val alvo = pareados.firstOrNull { it.address == salvo }
-            ?: pareados.firstOrNull { (it.name ?: "").contains("AT05", true) }
-            ?: pareados.firstOrNull { (it.name ?: "").contains("RFID", true) }
-            ?: if (pareados.size == 1) pareados[0] else null
+            ?: nomesMatch.firstNotNullOfOrNull { nm -> pareados.firstOrNull { (it.name ?: "").contains(nm, true) } }
+            ?: if (fallbackUnico && pareados.size == 1) pareados[0] else null
         if (alvo == null) return null
 
-        onStatus(false, "Conectando no bastão...")
         val spp = BtSpp(ad, onLinha, onStatus)
         spp.connect(alvo)
         return spp
