@@ -20,6 +20,7 @@ class MainActivity : AppCompatActivity() {
         b.btnPesagem.setOnClickListener {
             startActivity(Intent(this, PesagemActivity::class.java))
         }
+        b.btnConfinamento.setOnClickListener { emBreve("Confinamento") }
         b.btnContagem.setOnClickListener { emBreve("Contagem geral (INDEA)") }
 
         try {
