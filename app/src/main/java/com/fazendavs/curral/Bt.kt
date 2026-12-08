@@ -80,9 +80,10 @@ object Bt {
         onStatus: (Boolean, String) -> Unit,
         onRaw: ((String) -> Unit)? = null
     ): BtLink {
-        // A balanca EASY/Açores manda o peso por BLE (modulo tipo HM-10). O Classico ja provou
-        // que conecta mas nao recebe nada, entao a balanca vai SEMPRE por BLE.
-        val usarBle = true
+        // So usa BLE se o aparelho for mesmo BLE puro. A EASY conecta no Classico (verde);
+        // o BLE forçado deu vermelho, entao ela e Classico/Dual -> fica no Classico.
+        val tipo = try { device.type } catch (e: Exception) { BluetoothDevice.DEVICE_TYPE_UNKNOWN }
+        val usarBle = tipo == BluetoothDevice.DEVICE_TYPE_LE
         return if (usarBle) {
             BleSpp(ctx, onLinha, onStatus, onRaw).also { it.connect(device) }
         } else {
