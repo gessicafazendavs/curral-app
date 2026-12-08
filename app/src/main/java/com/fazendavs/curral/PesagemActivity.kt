@@ -231,8 +231,10 @@ class PesagemActivity : AppCompatActivity() {
         Sync.enviarManejo(this, body) { ok ->
             b.btnFechar.isEnabled = true
             if (ok) {
-                toast("Lote enviado!")
+                val qtd = animais.size
                 animais.clear(); adapter.notifyDataSetChanged(); atualizarContador()
+                b.tvStatus.text = "ENVIADO E SALVO"
+                avisoGrandeEnviado(qtd)
             } else {
                 toast("Falha ao enviar. O lote continua salvo, tente de novo.")
             }
@@ -291,6 +293,24 @@ class PesagemActivity : AppCompatActivity() {
                 toast("Configuração salva")
             }
             .setNegativeButton("Cancelar", null).show()
+    }
+
+    // Aviso grande na tela quando o lote foi enviado e salvo; some sozinho
+    private fun avisoGrandeEnviado(qtd: Int) {
+        val tv = android.widget.TextView(this).apply {
+            text = "✔\nENVIADO E SALVO\n$qtd ANIMAIS"
+            textSize = 34f
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setTextColor(android.graphics.Color.WHITE)
+            gravity = android.view.Gravity.CENTER
+            setBackgroundColor(android.graphics.Color.parseColor("#2E7D32"))
+            setPadding(40, 80, 40, 80)
+        }
+        val d = AlertDialog.Builder(this).setView(tv).create()
+        tv.setOnClickListener { d.dismiss() }
+        d.show()
+        beep()
+        tv.postDelayed({ if (d.isShowing && !isFinishing) d.dismiss() }, 2500)
     }
 
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
