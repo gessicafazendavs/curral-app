@@ -43,6 +43,7 @@ class PesagemActivity : AppCompatActivity() {
 
     private var sppBalanca: BtSpp? = null
     private var pesoBalanca = 0.0
+    private var pesoBalancaMs = 0L
 
     private var ultimoChip = ""
     private var ultimoChipMs = 0L
@@ -151,7 +152,15 @@ class PesagemActivity : AppCompatActivity() {
             val p = parsePesoBalanca(linha)
             if (p != null && p > 0) {
                 pesoBalanca = p
+                pesoBalancaMs = System.currentTimeMillis()
                 b.tvPesoBalanca.text = "BALANÇA: ${fmtKg(p)} kg"
+                // Chip antes do peso: se o ultimo animal esta sem peso, preenche agora
+                val ult = animais.lastOrNull()
+                if (ult != null && ult.peso.isBlank()) {
+                    ult.peso = fmtKg(p)
+                    adapter.notifyItemChanged(animais.size - 1)
+                    atualizarResumoPeso()
+                }
             }
         }
     }
@@ -245,7 +254,9 @@ class PesagemActivity : AppCompatActivity() {
             return
         }
         val novo = Animal(chip)
-        if (pesoBalanca > 0) novo.peso = fmtKg(pesoBalanca)  // peso da balanca ja entra
+        // Peso antes do chip: pega o peso atual da balanca (se for recente). Senao fica vazio e o peso preenche quando chegar.
+        val pesoRecente = if (pesoBalanca > 0 && System.currentTimeMillis() - pesoBalancaMs < 4000) pesoBalanca else 0.0
+        if (pesoRecente > 0) novo.peso = fmtKg(pesoRecente)
         animais.add(novo)
         adapter.notifyItemInserted(animais.size - 1)
         b.rvAnimais.scrollToPosition(animais.size - 1)
