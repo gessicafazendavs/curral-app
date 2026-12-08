@@ -493,7 +493,7 @@ class PesagemActivity : AppCompatActivity() {
         }
         container.addView(etUrl); container.addView(etFazenda); container.addView(etToken)
         AlertDialog.Builder(this)
-            .setTitle("Configuração")
+            .setTitle("Configuração • v" + (packageManager.getPackageInfo(packageName, 0).versionName ?: ""))
             .setView(container)
             .setPositiveButton("Salvar") { _, _ ->
                 prefs.edit()

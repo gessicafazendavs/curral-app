@@ -327,7 +327,7 @@ class NascimentoActivity : AppCompatActivity() {
             setText(prefs.getString("chipsUrl", "")); inputType = InputType.TYPE_TEXT_VARIATION_URI }
         container.addView(etUrl); container.addView(etFazenda); container.addView(etToken); container.addView(etChips)
         AlertDialog.Builder(this)
-            .setTitle("Configuração").setView(container)
+            .setTitle("Configuração • v" + (packageManager.getPackageInfo(packageName, 0).versionName ?: "")).setView(container)
             .setPositiveButton("Salvar") { _, _ ->
                 prefs.edit()
                     .putString("url", etUrl.text.toString().trim())

@@ -275,7 +275,7 @@ class IatfAplicacaoActivity : AppCompatActivity() {
             hint = "Token de sincronização"; setText(prefs.getString("token", "")) }
         container.addView(etUrl); container.addView(etFazenda); container.addView(etToken)
         AlertDialog.Builder(this)
-            .setTitle("CONFIGURAÇÃO").setView(container)
+            .setTitle("CONFIGURAÇÃO • v" + (packageManager.getPackageInfo(packageName, 0).versionName ?: "")).setView(container)
             .setPositiveButton("SALVAR") { _, _ ->
                 prefs.edit()
                     .putString("url", etUrl.text.toString().trim())

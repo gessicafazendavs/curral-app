@@ -307,7 +307,7 @@ class IatfUltrassomActivity : AppCompatActivity() {
             hint = "Token de sincronização"; setText(prefs.getString("token", "")) }
         container.addView(etUrl); container.addView(etFazenda); container.addView(etToken)
         AlertDialog.Builder(this)
-            .setTitle("Configuração").setView(container)
+            .setTitle("Configuração • v" + (packageManager.getPackageInfo(packageName, 0).versionName ?: "")).setView(container)
             .setPositiveButton("Salvar") { _, _ ->
                 prefs.edit()
                     .putString("url", etUrl.text.toString().trim())
