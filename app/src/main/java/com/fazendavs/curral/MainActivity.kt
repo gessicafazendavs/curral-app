@@ -23,6 +23,14 @@ class MainActivity : AppCompatActivity() {
         b.btnConfinamento.setOnClickListener { emBreve("CONFINAMENTO") }
         b.btnIatf.setOnClickListener { startActivity(Intent(this, IatfMenuActivity::class.java)) }
         b.btnContagem.setOnClickListener { pesagem("CONTAGEM GERAL (INDEA)", "contagem") }
+        b.btnSair.setOnClickListener {
+            androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle("SAIR")
+                .setMessage("Sair do sistema?")
+                .setPositiveButton("SAIR") { _, _ -> finishAffinity() }
+                .setNegativeButton("NÃO", null)
+                .show()
+        }
 
         try {
             b.tvVersao.text = "v" + packageManager.getPackageInfo(packageName, 0).versionName

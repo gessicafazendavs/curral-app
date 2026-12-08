@@ -12,6 +12,22 @@
         android:padding="16dp"
         android:gravity="center_horizontal">
 
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="end">
+
+            <Button
+                android:id="@+id/btnSair"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="⎋ SAIR"
+                android:textStyle="bold"
+                android:textColor="@color/vermelho"
+                android:background="@android:color/transparent" />
+        </LinearLayout>
+
         <ImageView
             android:id="@+id/imgLogo"
             android:layout_width="wrap_content"
