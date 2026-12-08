@@ -15,15 +15,17 @@ class IatfMenuActivity : AppCompatActivity() {
         b.btnUltrassom.setOnClickListener {
             startActivity(Intent(this, IatfUltrassomActivity::class.java))
         }
-        b.btnImplante.setOnClickListener { emBreve("IATF — Implante") }
-        b.btnHormonio.setOnClickListener { emBreve("IATF — Hormônio") }
-        b.btnInseminacao.setOnClickListener { emBreve("IATF — Inseminação") }
+        b.btnImplante.setOnClickListener { aplicacao("IATF — IMPLANTE", "iatf_implante") }
+        b.btnHormonio.setOnClickListener { aplicacao("IATF — HORMÔNIO", "iatf_hormonio") }
+        b.btnInseminacao.setOnClickListener { aplicacao("IATF — INSEMINAÇÃO", "iatf_inseminacao") }
         b.btnVoltar.setOnClickListener { finish() }
     }
 
-    private fun emBreve(titulo: String) {
+    private fun aplicacao(titulo: String, tipo: String) {
         startActivity(
-            Intent(this, PlaceholderActivity::class.java).putExtra("titulo", titulo)
+            Intent(this, IatfAplicacaoActivity::class.java)
+                .putExtra("titulo", titulo)
+                .putExtra("tipo", tipo)
         )
     }
 }

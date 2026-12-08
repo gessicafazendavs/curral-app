@@ -143,15 +143,15 @@ class IatfUltrassomActivity : AppCompatActivity() {
 
     private fun perguntarResultado(chip: String) {
         if (perguntando) return
-        if (animais.any { it.chip == chip }) { toast("Chip já lançado"); return }
+        if (animais.any { it.chip == chip }) { toast("CHIP JÁ LANÇADO"); return }
         perguntando = true
         AlertDialog.Builder(this)
             .setTitle(chip)
-            .setMessage("Este animal está PRENHA ou VAZIA?")
+            .setMessage("ESTE ANIMAL ESTÁ PRENHA OU VAZIA?")
             .setCancelable(false)
             .setPositiveButton("PRENHA") { _, _ -> adicionar(chip, true) }
             .setNegativeButton("VAZIA") { _, _ -> adicionar(chip, false) }
-            .setNeutralButton("Cancelar", null)
+            .setNeutralButton("CANCELAR", null)
             .setOnDismissListener { perguntando = false }
             .show()
     }
@@ -186,31 +186,34 @@ class IatfUltrassomActivity : AppCompatActivity() {
         val vazias = total - prenhas
         val pp = if (total > 0) prenhas * 100.0 / total else 0.0
         val pv = if (total > 0) vazias * 100.0 / total else 0.0
-        b.tvTotalAnimais.text = "Animais: $total"
-        b.tvPrenhas.text = "Prenhas: $prenhas  (${pct(pp)})"
-        b.tvVazias.text = "Vazias: $vazias  (${pct(pv)})"
+        b.tvTotalAnimais.text = "ANIMAIS: $total"
+        b.tvPrenhas.text = "PRENHAS: $prenhas  (${pct(pp)})"
+        b.tvVazias.text = "VAZIAS: $vazias  (${pct(pv)})"
     }
 
     // ---------- Salvar ----------
     private fun salvar() {
-        if (animais.isEmpty()) { toast("Nenhum animal lançado"); return }
+        if (animais.isEmpty()) { toast("NENHUM ANIMAL LANÇADO"); return }
+        val lote = b.etLote.text.toString().trim()
+        if (lote.isBlank()) { toast("DIGITE O NÚMERO DO LOTE"); return }
         val url = prefs.getString("url", "") ?: ""
-        if (url.isBlank()) { abrirConfig(); toast("Configure o endereço do sistema"); return }
+        if (url.isBlank()) { abrirConfig(); toast("CONFIGURE O ENDEREÇO DO SISTEMA"); return }
 
         val total = animais.size
         val prenhas = animais.count { it.prenha }
         val vazias = total - prenhas
         AlertDialog.Builder(this)
-            .setTitle("Enviar ultrassom")
-            .setMessage("Enviar $total animais?\nPrenhas: $prenhas\nVazias: $vazias")
-            .setPositiveButton("Enviar") { _, _ -> enviar() }
-            .setNegativeButton("Não", null).show()
+            .setTitle("ENVIAR ULTRASSOM")
+            .setMessage("ENVIAR $total ANIMAIS?\nLOTE: $lote\nPRENHAS: $prenhas\nVAZIAS: $vazias")
+            .setPositiveButton("ENVIAR") { _, _ -> enviar() }
+            .setNegativeButton("NÃO", null).show()
     }
 
     private fun enviar() {
         val url = prefs.getString("url", "") ?: ""
         val fazenda = prefs.getString("fazenda", "") ?: ""
         val token = prefs.getString("token", "") ?: ""
+        val lote = b.etLote.text.toString().trim()
 
         val total = animais.size
         val prenhas = animais.count { it.prenha }
@@ -221,6 +224,7 @@ class IatfUltrassomActivity : AppCompatActivity() {
         body.put("tipo", "iatf_ultrassom")
         body.put("data", SimpleDateFormat("yyyy-MM-dd", Locale.US).format(cal.time))
         body.put("registradoEm", SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).format(Date()))
+        body.put("lote", lote)
         body.put("total", total)
         body.put("prenhas", prenhas)
         body.put("vazias", vazias)
@@ -234,7 +238,7 @@ class IatfUltrassomActivity : AppCompatActivity() {
         body.put("animais", arr)
 
         b.btnSalvar.isEnabled = false
-        b.tvStatus.text = "Enviando ultrassom..."
+        b.tvStatus.text = "ENVIANDO ULTRASSOM..."
         Thread {
             val ok = postJson(url, token, body.toString())
             runOnUiThread {
@@ -242,7 +246,7 @@ class IatfUltrassomActivity : AppCompatActivity() {
                 if (ok) {
                     mostrarResumoEFinalizar(total, prenhas, vazias)
                 } else {
-                    toast("Falha ao enviar. A lista continua salva, tente de novo.")
+                    toast("FALHA AO ENVIAR. A LISTA CONTINUA SALVA, TENTE DE NOVO.")
                 }
             }
         }.start()
@@ -252,15 +256,16 @@ class IatfUltrassomActivity : AppCompatActivity() {
         val pp = if (total > 0) prenhas * 100.0 / total else 0.0
         val pv = if (total > 0) vazias * 100.0 / total else 0.0
         AlertDialog.Builder(this)
-            .setTitle("Ultrassom enviado!")
+            .setTitle("ULTRASSOM ENVIADO!")
             .setMessage(
-                "Total de animais: $total\n\n" +
-                "Prenhas: $prenhas  (${pct(pp)})\n" +
-                "Vazias: $vazias  (${pct(pv)})"
+                "TOTAL DE ANIMAIS: $total\n\n" +
+                "PRENHAS: $prenhas  (${pct(pp)})\n" +
+                "VAZIAS: $vazias  (${pct(pv)})"
             )
             .setPositiveButton("OK") { _, _ ->
                 animais.clear(); adapter.notifyDataSetChanged(); atualizarTotais()
-                b.tvStatus.text = "Enviado. Pronto pro próximo lote."
+                b.etLote.setText("")
+                b.tvStatus.text = "ENVIADO. PRONTO PRO PRÓXIMO LOTE."
             }
             .setCancelable(false)
             .show()

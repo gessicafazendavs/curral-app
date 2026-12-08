@@ -17,7 +17,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="IATF — Ultrassom"
+            android:text="IATF — ULTRASSOM"
             android:textSize="20sp"
             android:textStyle="bold"
             android:textColor="@color/verdeEscuro" />
@@ -59,12 +59,24 @@
             android:textColor="#FFFFFF" />
     </LinearLayout>
 
+    <EditText
+        android:id="@+id/etLote"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:background="#FFFFFF"
+        android:padding="12dp"
+        android:hint="NÚMERO DO LOTE"
+        android:inputType="text"
+        android:textAllCaps="true"
+        android:textSize="16sp" />
+
     <TextView
         android:id="@+id/tvStatus"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="6dp"
-        android:text="Desconectado"
+        android:text="DESCONECTADO"
         android:textSize="14sp"
         android:textColor="@color/vermelho" />
 
@@ -80,7 +92,7 @@
             android:id="@+id/tvTotalAnimais"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Animais: 0"
+            android:text="ANIMAIS: 0"
             android:textSize="17sp"
             android:textStyle="bold"
             android:textColor="@color/verdeEscuro" />
@@ -90,7 +102,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:text="Prenhas: 0  (0%)"
+            android:text="PRENHAS: 0  (0%)"
             android:textSize="16sp"
             android:textStyle="bold"
             android:textColor="@color/verde" />
@@ -100,7 +112,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
-            android:text="Vazias: 0  (0%)"
+            android:text="VAZIAS: 0  (0%)"
             android:textSize="16sp"
             android:textStyle="bold"
             android:textColor="@color/vermelho" />

@@ -14,15 +14,15 @@ class MainActivity : AppCompatActivity() {
         b = ActivityMainBinding.inflate(layoutInflater)
         setContentView(b.root)
 
-        b.btnEntrada.setOnClickListener { pesagem("Entrada", "entrada") }
-        b.btnSaida.setOnClickListener { pesagem("Saída", "saida") }
+        b.btnEntrada.setOnClickListener { pesagem("ENTRADA", "entrada") }
+        b.btnSaida.setOnClickListener { pesagem("SAÍDA", "saida") }
         b.btnNascimento.setOnClickListener {
             startActivity(Intent(this, NascimentoActivity::class.java))
         }
-        b.btnPesagem.setOnClickListener { pesagem("Pesagem de rotina", "pesagem") }
-        b.btnConfinamento.setOnClickListener { emBreve("Confinamento") }
+        b.btnPesagem.setOnClickListener { pesagem("PESAGEM DE ROTINA", "pesagem") }
+        b.btnConfinamento.setOnClickListener { emBreve("CONFINAMENTO") }
         b.btnIatf.setOnClickListener { startActivity(Intent(this, IatfMenuActivity::class.java)) }
-        b.btnContagem.setOnClickListener { pesagem("Contagem geral (INDEA)", "contagem") }
+        b.btnContagem.setOnClickListener { pesagem("CONTAGEM GERAL (INDEA)", "contagem") }
 
         try {
             b.tvVersao.text = "v" + packageManager.getPackageInfo(packageName, 0).versionName
