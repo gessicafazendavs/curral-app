@@ -29,12 +29,12 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="16dp"
-            android:background="#FFF8E1"
-            android:padding="12dp"
+            android:background="@color/vermelho"
+            android:padding="14dp"
             android:text=""
-            android:textSize="14sp"
+            android:textSize="16sp"
             android:textStyle="bold"
-            android:textColor="#8D6E00"
+            android:textColor="#FFFFFF"
             android:visibility="gone" />
 
         <Button
