@@ -84,7 +84,8 @@ class NascimentoActivity : AppCompatActivity() {
     }
 
     private fun baixarChips() {
-        val url = prefs.getString("chipsUrl", "") ?: ""
+        val padrao = "https://fazenda-vs.gessicafazendavs.workers.dev/api/chips-gado"
+        val url = (prefs.getString("chipsUrl", "") ?: "").ifBlank { padrao }
         if (url.isBlank()) return
         Thread {
             try {
