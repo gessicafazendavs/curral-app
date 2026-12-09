@@ -78,6 +78,16 @@ class IatfAplicacaoActivity : AppCompatActivity() {
         b.btnData.setOnClickListener { escolherData() }
         b.btnSalvar.setOnClickListener { salvar() }
 
+        // Numeracao automatica do lote (so no implante, que inicia um novo ciclo)
+        if (tipo == "iatf_implante") {
+            b.btnLoteAuto.visibility = android.view.View.VISIBLE
+            b.btnLoteAuto.setOnClickListener {
+                val n = proximoLoteAuto()
+                b.etLote.setText(n)
+                b.etLote.setSelection(n.length)
+            }
+        }
+
         atualizarData()
         atualizarTotais()
 
@@ -243,6 +253,13 @@ class IatfAplicacaoActivity : AppCompatActivity() {
                 toast("FALHA AO ENVIAR. A LISTA CONTINUA SALVA, TENTE DE NOVO.")
             }
         }
+    }
+
+    /** Proximo numero de lote: maior numero ja usado + 1, com 3 digitos (001, 002, ...). */
+    private fun proximoLoteAuto(): String {
+        val max = IatfStore.carregar(this).keys
+            .mapNotNull { it.trim().toIntOrNull() }.maxOrNull() ?: 0
+        return String.format(Locale.US, "%03d", max + 1)
     }
 
     private fun proximaAcaoMsg(lote: String): String {
