@@ -21,6 +21,7 @@ class MainActivity : AppCompatActivity() {
         setContentView(b.root)
 
         b.btnEntrada.setOnClickListener { escolherMotivoEntrada() }
+        b.btnCadastros.setOnClickListener { escolherCadastro() }
         b.btnSaida.setOnClickListener { pesagem("SAÍDA", "saida") }
         b.btnPesagem.setOnClickListener { pesagem("PESAGEM DE ROTINA", "pesagem") }
         b.btnConfinamento.setOnClickListener { emBreve("CONFINAMENTO") }
@@ -90,6 +91,41 @@ class MainActivity : AppCompatActivity() {
                 dialog.dismiss()
                 if (i == 1) startActivity(Intent(this, NascimentoActivity::class.java))
                 else pesagem("ENTRADA", "entrada", opcoes[i])
+            }
+            ll.addView(btn)
+        }
+        dialog.setView(ll)
+        dialog.show()
+    }
+
+    private fun escolherCadastro() {
+        val opcoes = arrayOf("COMPRADOR", "VENDEDOR", "OUTROS")
+        val dp = resources.displayMetrics.density
+        val verde = androidx.core.content.ContextCompat.getColor(this, R.color.verde)
+        val ll = android.widget.LinearLayout(this)
+        ll.orientation = android.widget.LinearLayout.VERTICAL
+        val pad = (16 * dp).toInt()
+        ll.setPadding(pad, pad, pad, (6 * dp).toInt())
+
+        val dialog = androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("CADASTROS")
+            .setNegativeButton("CANCELAR", null)
+            .create()
+
+        for (i in opcoes.indices) {
+            val btn = android.widget.Button(this)
+            btn.text = "CADASTRAR " + opcoes[i]
+            btn.textSize = 17f
+            btn.setTextColor(android.graphics.Color.WHITE)
+            btn.backgroundTintList = android.content.res.ColorStateList.valueOf(verde)
+            val lp = android.widget.LinearLayout.LayoutParams(
+                android.widget.LinearLayout.LayoutParams.MATCH_PARENT, (56 * dp).toInt()
+            )
+            lp.bottomMargin = (10 * dp).toInt()
+            btn.layoutParams = lp
+            btn.setOnClickListener {
+                dialog.dismiss()
+                startActivity(Intent(this, CadastroActivity::class.java).putExtra("tipo", opcoes[i]))
             }
             ll.addView(btn)
         }
