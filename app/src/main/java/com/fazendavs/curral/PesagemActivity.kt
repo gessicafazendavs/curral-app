@@ -103,6 +103,9 @@ class PesagemActivity : AppCompatActivity() {
         // Código do lote: puxa o próximo automático (01, 02, 03...)
         b.etCodigo.setText(Lote.proximo(this))
 
+        // Pesagem de rotina: campo de motivo (obrigatório ao fechar)
+        if (tipo == "pesagem") b.rowMotivo.visibility = android.view.View.VISIBLE
+
         // Comprador (entrada/saída) e Raça (entrada): selecionados dos cadastros do painel
         Cadastros.atualizar(this)
         if (tipo == "entrada" || tipo == "saida") {
@@ -364,6 +367,12 @@ class PesagemActivity : AppCompatActivity() {
             beep()
             return
         }
+        // PESAGEM e CONTAGEM: só vale animal ativo. Chip que deu saída / não existe: recusa.
+        if ((tipo == "pesagem" || tipo == "contagem") && !chipsCadastrados.contains(chip)) {
+            Aviso.alerta(this, "⚠\nCHIP NÃO REGISTRADO\nANIMAL NÃO ESTÁ ATIVO")
+            beep()
+            return
+        }
         // ENTRADA e SAÍDA: comprador obrigatório antes do primeiro chip
         if ((tipo == "entrada" || tipo == "saida") && compradorSel.isBlank()) {
             Aviso.alerta(this, "⚠\nMARQUE O COMPRADOR\nANTES DE LER OS CHIPS")
@@ -371,8 +380,8 @@ class PesagemActivity : AppCompatActivity() {
             return
         }
         // Só lê o próximo chip se o anterior estiver completo
-        // (entrada: M/F, peso e raça  •  saída: peso)
-        if ((tipo == "entrada" || tipo == "saida") && animais.isNotEmpty()) {
+        // (entrada: M/F, peso e raça  •  saída/pesagem/contagem: peso)
+        if ((tipo == "entrada" || tipo == "saida" || tipo == "pesagem" || tipo == "contagem") && animais.isNotEmpty()) {
             val ult = animais.last()
             val semPeso = (ult.peso.replace(",", ".").toDoubleOrNull() ?: 0.0) <= 0.0
             val semSexo = tipo == "entrada" && ult.sexo.isBlank()
@@ -473,6 +482,7 @@ class PesagemActivity : AppCompatActivity() {
             if (compradorSel.isBlank()) { toast("Marque o COMPRADOR"); return }
         }
         if (tipo == "saida" && compradorSel.isBlank()) { toast("Marque o COMPRADOR"); return }
+        if (tipo == "pesagem" && b.etMotivo.text.toString().trim().isBlank()) { toast("Escreva o MOTIVO da pesagem"); return }
         if (!Sync.temToken(this)) { abrirConfig(); toast("CONFIGURE O TOKEN DE SINCRONIZAÇÃO"); return }
         val et = android.widget.EditText(this)
         et.hint = "Observação (opcional)"
@@ -493,7 +503,8 @@ class PesagemActivity : AppCompatActivity() {
     private fun enviar() {
         val body = JSONObject()
         body.put("tipo", tipo)
-        if (tipo == "entrada" && motivo.isNotBlank()) body.put("motivo", motivo)
+        val motivoFinal = if (tipo == "pesagem") b.etMotivo.text.toString().trim() else motivo
+        if (motivoFinal.isNotBlank()) body.put("motivo", motivoFinal)
         val codigoLote = b.etCodigo.text.toString().trim()
         if (codigoLote.isNotBlank()) body.put("codigo", codigoLote)
         if (observacao.isNotBlank()) body.put("observacao", observacao)
