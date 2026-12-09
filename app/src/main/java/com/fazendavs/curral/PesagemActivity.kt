@@ -215,7 +215,8 @@ class PesagemActivity : AppCompatActivity() {
                 b.tvPesoBalanca.text = "BALANÇA: ${fmtKg(p)} kg"
                 // Chip antes do peso: se o ultimo animal esta sem peso, preenche agora
                 val ult = animais.lastOrNull()
-                if (ult != null && ult.peso.isBlank()) {
+                val editandoPeso = currentFocus?.id == R.id.etPeso
+                if (ult != null && ult.peso.isBlank() && !editandoPeso) {
                     ult.peso = fmtKg(p)
                     adapter.notifyItemChanged(animais.size - 1)
                     atualizarResumoPeso()
