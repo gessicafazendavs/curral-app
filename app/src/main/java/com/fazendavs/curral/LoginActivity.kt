@@ -39,7 +39,7 @@ class LoginActivity : AppCompatActivity() {
         b.btnEntrar.text = "ENTRANDO..."
 
         Thread {
-            var ok = false; var nome = ""; var erro = "Falha no login."
+            var ok = false; var nome = ""; var erro = "Falha no login."; var semNet = false
             try {
                 val conn = (URL(Session.LOGIN_URL).openConnection() as HttpURLConnection).apply {
                     requestMethod = "POST"
@@ -60,11 +60,15 @@ class LoginActivity : AppCompatActivity() {
                 }
                 conn.disconnect()
             } catch (e: Exception) {
+                semNet = true
                 erro = "Sem internet. O primeiro acesso precisa de internet."
             }
             runOnUiThread {
                 if (ok) {
-                    Session.salvar(this, cpf, nome)
+                    Session.entrar(this, cpf, nome, senha)
+                    irParaApp()
+                } else if (semNet && Session.conferirOffline(this, cpf, senha)) {
+                    Session.marcarAtivo()
                     irParaApp()
                 } else {
                     b.btnEntrar.isEnabled = true
