@@ -26,6 +26,16 @@ object Chips {
         prefs.edit().putString("chipsCache", set.joinToString(",")).apply()
     }
 
+    /** Remove chips do cache local (ex: logo apos uma saida). */
+    fun removerLocal(ctx: Context, chips: Collection<String>) {
+        if (chips.isEmpty()) return
+        val prefs = ctx.getSharedPreferences("curral", Context.MODE_PRIVATE)
+        val set = (prefs.getString("chipsCache", "") ?: "")
+            .split(",").filter { it.isNotBlank() }.toHashSet()
+        for (c in chips) { val d = c.filter { it.isDigit() }; if (d.isNotBlank()) set.remove(d) }
+        prefs.edit().putString("chipsCache", set.joinToString(",")).apply()
+    }
+
     fun atualizar(ctx: Context, aoTerminar: ((Set<String>) -> Unit)? = null) {
         val prefs = ctx.getSharedPreferences("curral", Context.MODE_PRIVATE)
         val gadoUrl = (prefs.getString("chipsUrl", "") ?: "").ifBlank { PADRAO }
@@ -57,6 +67,9 @@ object Chips {
             val existentes = (prefs.getString("chipsCache", "") ?: "")
                 .split(",").filter { it.isNotBlank() }
             novos.addAll(existentes)
+
+            // Tira os que ja deram SAIDA (nao contam mais no rebanho)
+            try { novos.removeAll(Sync.chipsSaidaSync(ctx)) } catch (_: Exception) { }
 
             if (novos.isNotEmpty()) {
                 prefs.edit().putString("chipsCache", novos.joinToString(",")).apply()

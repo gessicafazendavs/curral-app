@@ -539,6 +539,11 @@ class PesagemActivity : AppCompatActivity() {
                     Chips.adicionarLocal(this, chipsEnviados)
                     chipsCadastrados.addAll(chipsEnviados)
                 }
+                // Saida: tira os chips do rebanho JA no aparelho (nao contam mais)
+                if (tipo == "saida") {
+                    Chips.removerLocal(this, chipsEnviados)
+                    chipsCadastrados.removeAll(chipsEnviados.toSet())
+                }
                 val qtd = animais.size
                 animais.clear(); adapter.notifyDataSetChanged(); atualizarContador()
                 b.tvStatus.text = "ENVIADO E SALVO"

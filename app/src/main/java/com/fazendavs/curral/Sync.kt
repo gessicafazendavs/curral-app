@@ -68,6 +68,30 @@ object Sync {
         return set
     }
 
+    /** Chips que ja deram SAIDA (nao fazem mais parte do rebanho). Chamar DE DENTRO de uma thread. */
+    fun chipsSaidaSync(ctx: Context): Set<String> {
+        val set = HashSet<String>()
+        try {
+            val tk = token(ctx)
+            if (tk.isBlank()) return set
+            val f = URLEncoder.encode(fazenda(ctx), "UTF-8")
+            val conn = (URL(baseUrl(ctx) + "/chips-saida?fazenda=" + f)
+                .openConnection() as HttpURLConnection).apply {
+                connectTimeout = 12000; readTimeout = 12000
+                setRequestProperty("Authorization", "Bearer " + tk)
+            }
+            if (conn.responseCode in 200..299) {
+                val resp = conn.inputStream.bufferedReader().use { it.readText() }
+                val arr = JSONObject(resp).optJSONArray("chips")
+                if (arr != null) for (i in 0 until arr.length()) {
+                    val c = arr.getString(i); if (c.isNotBlank()) set.add(c)
+                }
+            }
+            conn.disconnect()
+        } catch (_: Exception) { }
+        return set
+    }
+
     /** Quantas vezes o chip deu VAZIA nos ultimos `meses` meses (servidor). cb na thread da tela; -1 se falhou. */
     fun vaziasDoChip(ctx: Context, chip: String, meses: Int, cb: (Int) -> Unit) {
         Thread {
