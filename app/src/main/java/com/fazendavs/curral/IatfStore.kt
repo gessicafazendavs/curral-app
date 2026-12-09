@@ -126,6 +126,22 @@ object IatfStore {
         return out
     }
 
+    /**
+     * Lote do implante que ainda esta esperando esta etapa (hormonio ou inseminacao).
+     * Se tiver mais de um, pega o do implante mais antigo (o que vence primeiro).
+     * Serve pra puxar automaticamente o mesmo lote do implante.
+     */
+    fun lotePendente(ctx: Context, tipo: String): String {
+        val cands = carregar(ctx).entries.filter { (_, l) ->
+            when (tipo) {
+                "iatf_hormonio" -> l.implante.isNotBlank() && l.hormonio.isBlank()
+                "iatf_inseminacao" -> l.implante.isNotBlank() && l.inseminacao.isBlank()
+                else -> false
+            }
+        }
+        return cands.minByOrNull { it.value.implante }?.key ?: ""
+    }
+
     /** Janela de parto (280 a 290 dias apos a inseminacao) do lote. */
     fun janelaParto(ctx: Context, lote: String): Pair<String, String>? {
         val l = carregar(ctx)[lote] ?: return null

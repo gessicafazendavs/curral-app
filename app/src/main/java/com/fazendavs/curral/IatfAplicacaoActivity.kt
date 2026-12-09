@@ -170,6 +170,16 @@ class IatfAplicacaoActivity : AppCompatActivity() {
         b.rvAnimais.scrollToPosition(animais.size - 1)
         atualizarTotais()
         beep()
+
+        // Hormonio/Inseminacao: no 1o chip, puxa o mesmo lote do implante
+        if (animais.size == 1 && b.etLote.text.toString().isBlank() &&
+            (tipo == "iatf_hormonio" || tipo == "iatf_inseminacao")) {
+            val lp = IatfStore.lotePendente(this, tipo)
+            if (lp.isNotBlank()) {
+                b.etLote.setText(lp)
+                toast("LOTE $lp (DO IMPLANTE)")
+            }
+        }
     }
 
     private fun beep() {
