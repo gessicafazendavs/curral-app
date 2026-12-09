@@ -15,6 +15,9 @@ class LoginActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Checa atualizacao JA na tela de login (seguranca anti-trava:
+        // mesmo sem logar, o app consegue se atualizar)
+        Updater.check(this)
         // Se ja esta logado, entra direto
         if (Session.logado(this)) {
             irParaApp()
