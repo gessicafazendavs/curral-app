@@ -461,6 +461,8 @@ class PesagemActivity : AppCompatActivity() {
         val codigoLote = b.etCodigo.text.toString().trim()
         if (codigoLote.isNotBlank()) body.put("codigo", codigoLote)
         if (observacao.isNotBlank()) body.put("observacao", observacao)
+        val resp = Session.nome(this)
+        if (resp.isNotBlank()) body.put("responsavel", resp)
         body.put("data", SimpleDateFormat("yyyy-MM-dd", Locale.US).format(cal.time))
         body.put("registradoEm", SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).format(Date()))
         val arr = JSONArray()

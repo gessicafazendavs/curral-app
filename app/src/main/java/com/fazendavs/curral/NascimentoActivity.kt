@@ -286,6 +286,8 @@ class NascimentoActivity : AppCompatActivity() {
         val codigoLote = b.etCodigo.text.toString().trim()
         if (codigoLote.isNotBlank()) body.put("codigo", codigoLote)
         if (observacao.isNotBlank()) body.put("observacao", observacao)
+        val resp = Session.nome(this)
+        if (resp.isNotBlank()) body.put("responsavel", resp)
         val arr = JSONArray()
         for (n in nascimentos) {
             val o = JSONObject()
