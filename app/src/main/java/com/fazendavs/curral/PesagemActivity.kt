@@ -364,18 +364,19 @@ class PesagemActivity : AppCompatActivity() {
             beep()
             return
         }
-        // Na ENTRADA: comprador obrigatório antes do primeiro chip
-        if (tipo == "entrada" && compradorSel.isBlank()) {
+        // ENTRADA e SAÍDA: comprador obrigatório antes do primeiro chip
+        if ((tipo == "entrada" || tipo == "saida") && compradorSel.isBlank()) {
             Aviso.alerta(this, "⚠\nMARQUE O COMPRADOR\nANTES DE LER OS CHIPS")
             beep()
             return
         }
-        // Na ENTRADA, so lê o próximo chip se o anterior estiver completo (M/F, peso e raça)
-        if (tipo == "entrada" && animais.isNotEmpty()) {
+        // Só lê o próximo chip se o anterior estiver completo
+        // (entrada: M/F, peso e raça  •  saída: peso)
+        if ((tipo == "entrada" || tipo == "saida") && animais.isNotEmpty()) {
             val ult = animais.last()
-            val semSexo = ult.sexo.isBlank()
             val semPeso = (ult.peso.replace(",", ".").toDoubleOrNull() ?: 0.0) <= 0.0
-            val semRaca = ult.raca.isBlank()
+            val semSexo = tipo == "entrada" && ult.sexo.isBlank()
+            val semRaca = tipo == "entrada" && ult.raca.isBlank()
             if (semSexo || semPeso || semRaca) {
                 val falta = listOfNotNull(
                     if (semSexo) "MACHO/FÊMEA" else null,
@@ -471,6 +472,7 @@ class PesagemActivity : AppCompatActivity() {
             if (semRaca > 0) { toast("Selecione a RAÇA de todos ($semRaca sem raça)"); return }
             if (compradorSel.isBlank()) { toast("Marque o COMPRADOR"); return }
         }
+        if (tipo == "saida" && compradorSel.isBlank()) { toast("Marque o COMPRADOR"); return }
         if (!Sync.temToken(this)) { abrirConfig(); toast("CONFIGURE O TOKEN DE SINCRONIZAÇÃO"); return }
         val et = android.widget.EditText(this)
         et.hint = "Observação (opcional)"
