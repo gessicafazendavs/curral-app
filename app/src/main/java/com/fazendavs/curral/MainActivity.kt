@@ -22,9 +22,6 @@ class MainActivity : AppCompatActivity() {
 
         b.btnEntrada.setOnClickListener { escolherMotivoEntrada() }
         b.btnSaida.setOnClickListener { pesagem("SAÍDA", "saida") }
-        b.btnNascimento.setOnClickListener {
-            startActivity(Intent(this, NascimentoActivity::class.java))
-        }
         b.btnPesagem.setOnClickListener { pesagem("PESAGEM DE ROTINA", "pesagem") }
         b.btnConfinamento.setOnClickListener { emBreve("CONFINAMENTO") }
         b.btnIatf.setOnClickListener { startActivity(Intent(this, IatfMenuActivity::class.java)) }
@@ -66,16 +63,38 @@ class MainActivity : AppCompatActivity() {
 
     private fun escolherMotivoEntrada() {
         val opcoes = arrayOf("COMPRA", "NASCIMENTO", "OUTROS")
-        androidx.appcompat.app.AlertDialog.Builder(this)
+        val dp = resources.displayMetrics.density
+        val verde = androidx.core.content.ContextCompat.getColor(this, R.color.verde)
+        val ll = android.widget.LinearLayout(this)
+        ll.orientation = android.widget.LinearLayout.VERTICAL
+        val pad = (16 * dp).toInt()
+        ll.setPadding(pad, pad, pad, (6 * dp).toInt())
+
+        val dialog = androidx.appcompat.app.AlertDialog.Builder(this)
             .setTitle("MOTIVO DA ENTRADA")
-            .setItems(opcoes) { _, i ->
-                when (i) {
-                    1 -> startActivity(Intent(this, NascimentoActivity::class.java))
-                    else -> pesagem("ENTRADA", "entrada", opcoes[i])
-                }
-            }
             .setNegativeButton("CANCELAR", null)
-            .show()
+            .create()
+
+        for (i in opcoes.indices) {
+            val btn = android.widget.Button(this)
+            btn.text = opcoes[i]
+            btn.textSize = 17f
+            btn.setTextColor(android.graphics.Color.WHITE)
+            btn.backgroundTintList = android.content.res.ColorStateList.valueOf(verde)
+            val lp = android.widget.LinearLayout.LayoutParams(
+                android.widget.LinearLayout.LayoutParams.MATCH_PARENT, (56 * dp).toInt()
+            )
+            lp.bottomMargin = (10 * dp).toInt()
+            btn.layoutParams = lp
+            btn.setOnClickListener {
+                dialog.dismiss()
+                if (i == 1) startActivity(Intent(this, NascimentoActivity::class.java))
+                else pesagem("ENTRADA", "entrada", opcoes[i])
+            }
+            ll.addView(btn)
+        }
+        dialog.setView(ll)
+        dialog.show()
     }
 
     private fun emBreve(titulo: String) {
