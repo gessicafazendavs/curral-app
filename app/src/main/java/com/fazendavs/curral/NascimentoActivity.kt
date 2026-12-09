@@ -73,6 +73,7 @@ class NascimentoActivity : AppCompatActivity() {
         b.btnConectar.setTextColor(0xFFFFFFFF.toInt())
         b.btnConfig.setOnClickListener { abrirConfig() }
         b.btnData.setOnClickListener { escolherData() }
+        b.etCodigo.setText(Lote.proximo(this))
         b.btnConfirmar.setOnClickListener { confirmar() }
         b.btnSalvar.setOnClickListener { salvarLote() }
         b.btnPularMae.setOnClickListener {
@@ -264,6 +265,8 @@ class NascimentoActivity : AppCompatActivity() {
         body.put("data", SimpleDateFormat("yyyy-MM-dd", Locale.US).format(cal.time))
         body.put("registradoEm", SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).format(Date()))
         body.put("gerarEntradaFilho", true)
+        val codigoLote = b.etCodigo.text.toString().trim()
+        if (codigoLote.isNotBlank()) body.put("codigo", codigoLote)
         val arr = JSONArray()
         for (n in nascimentos) {
             val o = JSONObject()
@@ -288,6 +291,7 @@ class NascimentoActivity : AppCompatActivity() {
                 chipsCadastrados.addAll(filhos)
                 val qtd = nascimentos.size
                 nascimentos.clear(); adapter.notifyDataSetChanged(); atualizarContador()
+                Lote.usado(this, codigoLote)
                 b.tvStatus.text = "ENVIADO E SALVO"
                 Aviso.grande(this, "✔\nENVIADO E SALVO\n$qtd NASCIMENTOS")
                 beep()

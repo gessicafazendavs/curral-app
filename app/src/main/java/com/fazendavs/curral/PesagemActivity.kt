@@ -97,6 +97,9 @@ class PesagemActivity : AppCompatActivity() {
         tipo = intent.getStringExtra("tipo") ?: "pesagem"
         motivo = intent.getStringExtra("motivo") ?: ""
 
+        // Código do lote: puxa o próximo automático (01, 02, 03...)
+        b.etCodigo.setText(Lote.proximo(this))
+
         // Data do dia, com opcao de mudar
         atualizarData()
         b.btnData.setOnClickListener { escolherData() }
@@ -428,6 +431,8 @@ class PesagemActivity : AppCompatActivity() {
         val body = JSONObject()
         body.put("tipo", tipo)
         if (tipo == "entrada" && motivo.isNotBlank()) body.put("motivo", motivo)
+        val codigoLote = b.etCodigo.text.toString().trim()
+        if (codigoLote.isNotBlank()) body.put("codigo", codigoLote)
         body.put("data", SimpleDateFormat("yyyy-MM-dd", Locale.US).format(cal.time))
         body.put("registradoEm", SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).format(Date()))
         val arr = JSONArray()
@@ -456,6 +461,9 @@ class PesagemActivity : AppCompatActivity() {
                 animais.clear(); adapter.notifyDataSetChanged(); atualizarContador()
                 b.tvStatus.text = "ENVIADO E SALVO"
                 avisoGrandeEnviado(qtd)
+                // Lote salvo: avança o código pro próximo (01 -> 02...)
+                Lote.usado(this, codigoLote)
+                b.etCodigo.setText(Lote.proximo(this))
             } else {
                 toast("Falha ao enviar. O lote continua salvo, tente de novo.")
             }
