@@ -96,6 +96,14 @@
                 android:textSize="16sp" />
         </LinearLayout>
 
+        <Button
+            android:id="@+id/btnRaca"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="RAÇA: —"
+            android:textSize="15sp" />
+
         <TextView
             android:id="@+id/tvChipsInfo"
             android:layout_width="match_parent"

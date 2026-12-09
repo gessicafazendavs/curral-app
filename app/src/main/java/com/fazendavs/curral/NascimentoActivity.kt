@@ -46,6 +46,7 @@ class NascimentoActivity : AppCompatActivity() {
     private lateinit var adapter: NascimentoAdapter
     private var maePulada = false
     private var observacao = ""
+    private var racaSel = ""
 
     private val prefs by lazy { getSharedPreferences("curral", Context.MODE_PRIVATE) }
 
@@ -75,6 +76,19 @@ class NascimentoActivity : AppCompatActivity() {
         b.btnConfig.setOnClickListener { abrirConfig() }
         b.btnData.setOnClickListener { escolherData() }
         b.etCodigo.setText(Lote.proximo(this))
+
+        // Raça do bezerro: selecionada dos cadastros do painel
+        Cadastros.atualizar(this)
+        b.btnRaca.setOnClickListener {
+            val nomes = Cadastros.lista(this, "RAÇA")
+            if (nomes.isEmpty()) { toast("Nenhuma raça cadastrada (cadastre no painel do Curral)"); return@setOnClickListener }
+            val arr = nomes.toTypedArray()
+            androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle("Raça")
+                .setItems(arr) { _, i -> racaSel = arr[i]; b.btnRaca.text = "RAÇA: " + racaSel }
+                .setNegativeButton("Fechar", null)
+                .show()
+        }
         b.btnConfirmar.setOnClickListener { confirmar() }
         b.btnSalvar.setOnClickListener { salvarLote() }
         b.btnPularMae.setOnClickListener {
@@ -288,6 +302,7 @@ class NascimentoActivity : AppCompatActivity() {
         if (observacao.isNotBlank()) body.put("observacao", observacao)
         val resp = Session.nome(this)
         if (resp.isNotBlank()) body.put("responsavel", resp)
+        if (racaSel.isNotBlank()) body.put("raca", racaSel)
         val arr = JSONArray()
         for (n in nascimentos) {
             val o = JSONObject()

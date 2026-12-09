@@ -57,6 +57,8 @@ class PesagemActivity : AppCompatActivity() {
     private var tipo = "pesagem"
     private var motivo = ""
     private var observacao = ""
+    private var compradorSel = ""
+    private var racaSel = ""
 
     private val prefs by lazy { getSharedPreferences("curral", Context.MODE_PRIVATE) }
 
@@ -100,6 +102,25 @@ class PesagemActivity : AppCompatActivity() {
 
         // Código do lote: puxa o próximo automático (01, 02, 03...)
         b.etCodigo.setText(Lote.proximo(this))
+
+        // Comprador (entrada/saída) e Raça (entrada): selecionados dos cadastros do painel
+        Cadastros.atualizar(this)
+        if (tipo == "entrada" || tipo == "saida") {
+            b.btnComprador.visibility = android.view.View.VISIBLE
+            b.btnComprador.setOnClickListener {
+                escolherCadastro("COMPRADOR", "Comprador") { nome ->
+                    compradorSel = nome; b.btnComprador.text = "COMPRADOR: " + nome.ifBlank { "—" }
+                }
+            }
+        }
+        if (tipo == "entrada") {
+            b.btnRaca.visibility = android.view.View.VISIBLE
+            b.btnRaca.setOnClickListener {
+                escolherCadastro("RAÇA", "Raça") { nome ->
+                    racaSel = nome; b.btnRaca.text = "RAÇA: " + nome.ifBlank { "—" }
+                }
+            }
+        }
 
         // Data do dia, com opcao de mudar
         atualizarData()
@@ -378,6 +399,17 @@ class PesagemActivity : AppCompatActivity() {
         beep()
     }
 
+    private fun escolherCadastro(tipoCad: String, titulo: String, cb: (String) -> Unit) {
+        val nomes = Cadastros.lista(this, tipoCad)
+        if (nomes.isEmpty()) { toast("Nenhum $titulo cadastrado (cadastre no painel do Curral)"); return }
+        val arr = nomes.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle(titulo)
+            .setItems(arr) { _, i -> cb(arr[i]) }
+            .setNegativeButton("Fechar", null)
+            .show()
+    }
+
     private fun beep() {
         try {
             ToneGenerator(AudioManager.STREAM_MUSIC, 80)
@@ -463,6 +495,8 @@ class PesagemActivity : AppCompatActivity() {
         if (observacao.isNotBlank()) body.put("observacao", observacao)
         val resp = Session.nome(this)
         if (resp.isNotBlank()) body.put("responsavel", resp)
+        if (compradorSel.isNotBlank()) body.put("comprador", compradorSel)
+        if (racaSel.isNotBlank()) body.put("raca", racaSel)
         body.put("data", SimpleDateFormat("yyyy-MM-dd", Locale.US).format(cal.time))
         body.put("registradoEm", SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).format(Date()))
         val arr = JSONArray()
