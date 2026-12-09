@@ -11,12 +11,6 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Portao: precisa estar logado (valida uma vez online, depois funciona offline)
-        if (!Session.logado(this)) {
-            startActivity(Intent(this, LoginActivity::class.java))
-            finish()
-            return
-        }
         b = ActivityMainBinding.inflate(layoutInflater)
         setContentView(b.root)
 
