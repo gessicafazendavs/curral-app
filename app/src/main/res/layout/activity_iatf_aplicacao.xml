@@ -67,7 +67,7 @@
         android:background="#FFFFFF"
         android:padding="12dp"
         android:hint="NÚMERO DO LOTE"
-        android:inputType="text"
+        android:inputType="number"
         android:textAllCaps="true"
         android:textSize="16sp" />
 
