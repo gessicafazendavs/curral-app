@@ -45,6 +45,7 @@ class NascimentoActivity : AppCompatActivity() {
     private val nascimentos = mutableListOf<NascimentoItem>()
     private lateinit var adapter: NascimentoAdapter
     private var maePulada = false
+    private var observacao = ""
 
     private val prefs by lazy { getSharedPreferences("curral", Context.MODE_PRIVATE) }
 
@@ -260,6 +261,23 @@ class NascimentoActivity : AppCompatActivity() {
         if (nascimentos.isEmpty()) { toast("NENHUM NASCIMENTO NO LOTE"); return }
         if (!Sync.temToken(this)) { abrirConfig(); toast("CONFIGURE O TOKEN DE SINCRONIZAÇÃO"); return }
 
+        val et = android.widget.EditText(this)
+        et.hint = "Observação (opcional)"
+        et.setText(observacao)
+        val dp = resources.displayMetrics.density
+        val mg = (16 * dp).toInt()
+        val cont = android.widget.FrameLayout(this)
+        cont.setPadding(mg, (8 * dp).toInt(), mg, 0)
+        cont.addView(et)
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("Salvar lote")
+            .setMessage("Salvar ${nascimentos.size} nascimento(s)?")
+            .setView(cont)
+            .setPositiveButton("Salvar") { _, _ -> observacao = et.text.toString().trim(); enviarNascimento() }
+            .setNegativeButton("Não", null).show()
+    }
+
+    private fun enviarNascimento() {
         val body = JSONObject()
         body.put("tipo", "nascimento")
         body.put("data", SimpleDateFormat("yyyy-MM-dd", Locale.US).format(cal.time))
@@ -267,6 +285,7 @@ class NascimentoActivity : AppCompatActivity() {
         body.put("gerarEntradaFilho", true)
         val codigoLote = b.etCodigo.text.toString().trim()
         if (codigoLote.isNotBlank()) body.put("codigo", codigoLote)
+        if (observacao.isNotBlank()) body.put("observacao", observacao)
         val arr = JSONArray()
         for (n in nascimentos) {
             val o = JSONObject()

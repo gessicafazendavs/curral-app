@@ -56,6 +56,7 @@ class PesagemActivity : AppCompatActivity() {
     private val cal = Calendar.getInstance()
     private var tipo = "pesagem"
     private var motivo = ""
+    private var observacao = ""
 
     private val prefs by lazy { getSharedPreferences("curral", Context.MODE_PRIVATE) }
 
@@ -420,10 +421,19 @@ class PesagemActivity : AppCompatActivity() {
             if (semSexo > 0) { toast("Marque MACHO (M) ou FÊMEA (F) de todos ($semSexo sem marcar)"); return }
         }
         if (!Sync.temToken(this)) { abrirConfig(); toast("CONFIGURE O TOKEN DE SINCRONIZAÇÃO"); return }
+        val et = android.widget.EditText(this)
+        et.hint = "Observação (opcional)"
+        et.setText(observacao)
+        val dp = resources.displayMetrics.density
+        val m = (16 * dp).toInt()
+        val cont = android.widget.FrameLayout(this)
+        cont.setPadding(m, (8 * dp).toInt(), m, 0)
+        cont.addView(et)
         AlertDialog.Builder(this)
             .setTitle("Fechar lote")
             .setMessage("Enviar ${animais.size} animais?")
-            .setPositiveButton("Enviar") { _, _ -> enviar() }
+            .setView(cont)
+            .setPositiveButton("Enviar") { _, _ -> observacao = et.text.toString().trim(); enviar() }
             .setNegativeButton("Não", null).show()
     }
 
@@ -433,6 +443,7 @@ class PesagemActivity : AppCompatActivity() {
         if (tipo == "entrada" && motivo.isNotBlank()) body.put("motivo", motivo)
         val codigoLote = b.etCodigo.text.toString().trim()
         if (codigoLote.isNotBlank()) body.put("codigo", codigoLote)
+        if (observacao.isNotBlank()) body.put("observacao", observacao)
         body.put("data", SimpleDateFormat("yyyy-MM-dd", Locale.US).format(cal.time))
         body.put("registradoEm", SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).format(Date()))
         val arr = JSONArray()
