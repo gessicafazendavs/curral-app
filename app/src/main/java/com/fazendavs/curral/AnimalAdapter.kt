@@ -27,8 +27,13 @@ class AnimalAdapter(
         val btnMacho: Button = v.findViewById(R.id.btnMacho)
         val btnFemea: Button = v.findViewById(R.id.btnFemea)
         val btnRaca: Button = v.findViewById(R.id.btnRaca)
+        val btnIdade: Button = v.findViewById(R.id.btnIdade)
         var watcher: TextWatcher? = null
     }
+
+    private val faixasIdade = arrayOf(
+        "0 a 4 meses", "5 a 12 meses", "13 a 24 meses", "25 a 36 meses", "acima de 36 meses"
+    )
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
         val v = LayoutInflater.from(parent.context)
@@ -93,10 +98,25 @@ class AnimalAdapter(
                     .setNegativeButton("Fechar", null)
                     .show()
             }
+            holder.btnIdade.visibility = View.VISIBLE
+            holder.btnIdade.text = "IDADE: " + animal.idade.ifBlank { "—" }
+            holder.btnIdade.setOnClickListener {
+                val pos = holder.bindingAdapterPosition
+                if (pos == RecyclerView.NO_POSITION) return@setOnClickListener
+                androidx.appcompat.app.AlertDialog.Builder(holder.itemView.context)
+                    .setTitle("Idade")
+                    .setItems(faixasIdade) { _, i ->
+                        val p = holder.bindingAdapterPosition
+                        if (p != RecyclerView.NO_POSITION) { itens[p].idade = faixasIdade[i]; holder.btnIdade.text = "IDADE: " + faixasIdade[i] }
+                    }
+                    .setNegativeButton("Fechar", null)
+                    .show()
+            }
         } else {
             holder.btnMacho.visibility = View.GONE
             holder.btnFemea.visibility = View.GONE
             holder.btnRaca.visibility = View.GONE
+            holder.btnIdade.visibility = View.GONE
         }
 
         holder.btnRemover.setOnClickListener {

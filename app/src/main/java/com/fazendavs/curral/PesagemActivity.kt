@@ -386,11 +386,13 @@ class PesagemActivity : AppCompatActivity() {
             val semPeso = (ult.peso.replace(",", ".").toDoubleOrNull() ?: 0.0) <= 0.0
             val semSexo = tipo == "entrada" && ult.sexo.isBlank()
             val semRaca = tipo == "entrada" && ult.raca.isBlank()
-            if (semSexo || semPeso || semRaca) {
+            val semIdade = tipo == "entrada" && ult.idade.isBlank()
+            if (semSexo || semPeso || semRaca || semIdade) {
                 val falta = listOfNotNull(
                     if (semSexo) "MACHO/FÊMEA" else null,
                     if (semPeso) "PESO" else null,
-                    if (semRaca) "RAÇA" else null
+                    if (semRaca) "RAÇA" else null,
+                    if (semIdade) "IDADE" else null
                 ).joinToString(" • ")
                 Aviso.alerta(this, "⚠\nFALTA NO ANTERIOR\n$falta")
                 beep()
@@ -479,6 +481,8 @@ class PesagemActivity : AppCompatActivity() {
             if (semSexo > 0) { toast("Marque MACHO (M) ou FÊMEA (F) de todos ($semSexo sem marcar)"); return }
             val semRaca = animais.count { it.raca.isBlank() }
             if (semRaca > 0) { toast("Selecione a RAÇA de todos ($semRaca sem raça)"); return }
+            val semIdade = animais.count { it.idade.isBlank() }
+            if (semIdade > 0) { toast("Selecione a IDADE de todos ($semIdade sem idade)"); return }
             if (compradorSel.isBlank()) { toast("Marque o COMPRADOR"); return }
         }
         if (tipo == "saida" && compradorSel.isBlank()) { toast("Marque o COMPRADOR"); return }
@@ -518,7 +522,7 @@ class PesagemActivity : AppCompatActivity() {
             val o = JSONObject()
             o.put("chip", a.chip)
             o.put("peso", a.peso.replace(",", ".").toDoubleOrNull() ?: 0.0)
-            if (tipo == "entrada") { o.put("sexo", a.sexo); o.put("raca", a.raca) }
+            if (tipo == "entrada") { o.put("sexo", a.sexo); o.put("raca", a.raca); o.put("idade", a.idade) }
             arr.put(o)
         }
         body.put("animais", arr)

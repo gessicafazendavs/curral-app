@@ -80,4 +80,14 @@
         android:textSize="13sp"
         android:visibility="gone" />
 
+    <Button
+        android:id="@+id/btnIdade"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="36dp"
+        android:layout_marginEnd="4dp"
+        android:text="IDADE: —"
+        android:textSize="13sp"
+        android:visibility="gone" />
+
 </LinearLayout>

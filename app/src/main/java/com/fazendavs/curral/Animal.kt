@@ -5,5 +5,6 @@ data class Animal(
     val chip: String,
     var peso: String = "",
     var sexo: String = "",
-    var raca: String = ""
+    var raca: String = "",
+    var idade: String = ""
 )
