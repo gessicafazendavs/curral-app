@@ -44,24 +44,6 @@ object Sync {
         }.start()
     }
 
-    /** Cadastra comprador/vendedor/outros no servidor. cb(ok) na thread da tela. */
-    fun enviarCadastro(ctx: Context, body: JSONObject, cb: (Boolean) -> Unit) {
-        try { body.put("fazenda", fazenda(ctx)) } catch (_: Exception) {}
-        Thread {
-            val ok = try {
-                val conn = (URL(baseUrl(ctx) + "/cadastro")
-                    .openConnection() as HttpURLConnection).apply {
-                    requestMethod = "POST"; connectTimeout = 15000; readTimeout = 15000; doOutput = true
-                    setRequestProperty("Content-Type", "application/json")
-                    setRequestProperty("Authorization", "Bearer " + token(ctx))
-                }
-                conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
-                val code = conn.responseCode; conn.disconnect(); code in 200..299
-            } catch (e: Exception) { false }
-            uiThread(ctx) { cb(ok) }
-        }.start()
-    }
-
     /** Chips cadastrados pelo app no servidor (entradas ativas). Chamar DE DENTRO de uma thread. */
     fun chipsDoServidorSync(ctx: Context): Set<String> {
         val set = HashSet<String>()
