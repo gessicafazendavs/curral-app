@@ -68,6 +68,31 @@ object Sync {
         return set
     }
 
+    /** Quantas vezes o chip deu VAZIA nos ultimos `meses` meses (servidor). cb na thread da tela; -1 se falhou. */
+    fun vaziasDoChip(ctx: Context, chip: String, meses: Int, cb: (Int) -> Unit) {
+        Thread {
+            var n = -1
+            try {
+                val tk = token(ctx)
+                if (tk.isNotBlank()) {
+                    val f = URLEncoder.encode(fazenda(ctx), "UTF-8")
+                    val ch = URLEncoder.encode(chip, "UTF-8")
+                    val conn = (URL(baseUrl(ctx) + "/ultra-chip?fazenda=$f&chip=$ch&meses=$meses")
+                        .openConnection() as HttpURLConnection).apply {
+                        connectTimeout = 12000; readTimeout = 12000
+                        setRequestProperty("Authorization", "Bearer $tk")
+                    }
+                    if (conn.responseCode in 200..299) {
+                        val resp = conn.inputStream.bufferedReader().use { it.readText() }
+                        n = JSONObject(resp).optInt("vazias", -1)
+                    }
+                    conn.disconnect()
+                }
+            } catch (_: Exception) { }
+            uiThread(ctx) { cb(n) }
+        }.start()
+    }
+
     /** Puxa o estado (protocolo IATF) do servidor, atualiza o cache local e devolve os alertas. */
     fun puxarEstado(ctx: Context, cb: (List<String>) -> Unit) {
         Thread {

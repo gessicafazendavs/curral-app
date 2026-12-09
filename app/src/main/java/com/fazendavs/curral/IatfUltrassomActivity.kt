@@ -159,7 +159,7 @@ class IatfUltrassomActivity : AppCompatActivity() {
             .setMessage("ESTE ANIMAL ESTÁ PRENHA OU VAZIA?")
             .setCancelable(false)
             .setPositiveButton("PRENHA") { _, _ -> adicionar(chip, true) }
-            .setNegativeButton("VAZIA") { _, _ -> adicionar(chip, false) }
+            .setNegativeButton("VAZIA") { _, _ -> adicionar(chip, false); checarDescarte(chip) }
             .setNeutralButton("CANCELAR", null)
             .setOnDismissListener { perguntando = false }
             .show()
@@ -171,6 +171,28 @@ class IatfUltrassomActivity : AppCompatActivity() {
         b.rvAnimais.scrollToPosition(animais.size - 1)
         atualizarTotais()
         beep()
+    }
+
+    /** Vazia: puxa o historico do chip (ultimos 9 meses). Se der 3x, pede pra descartar. */
+    private fun checarDescarte(chip: String) {
+        if (!Sync.temToken(this)) return
+        Sync.vaziasDoChip(this, chip, 9) { nAnt ->
+            if (nAnt < 0) return@vaziasDoChip   // offline/falhou: nao atrapalha
+            val total = nAnt + 1                // inclui a vazia de agora
+            if (total >= 3) {
+                AlertDialog.Builder(this)
+                    .setTitle("⚠ DESCARTAR")
+                    .setMessage(
+                        "CHIP $chip\n\n" +
+                        "ESTA VACA DEU VAZIA $total VEZES NOS ÚLTIMOS 9 MESES.\n\n" +
+                        "RECOMENDADO DESCARTAR ESTE ANIMAL."
+                    )
+                    .setPositiveButton("OK", null)
+                    .show()
+            } else {
+                toast("${total}ª VAZIA NOS ÚLTIMOS 9 MESES")
+            }
+        }
     }
 
     private fun beep() {
