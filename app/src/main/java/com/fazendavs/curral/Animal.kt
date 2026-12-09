@@ -4,5 +4,6 @@ package com.fazendavs.curral
 data class Animal(
     val chip: String,
     var peso: String = "",
-    var sexo: String = ""
+    var sexo: String = "",
+    var raca: String = ""
 )

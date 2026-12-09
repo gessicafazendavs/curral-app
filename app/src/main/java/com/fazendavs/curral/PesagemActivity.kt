@@ -58,7 +58,6 @@ class PesagemActivity : AppCompatActivity() {
     private var motivo = ""
     private var observacao = ""
     private var compradorSel = ""
-    private var racaSel = ""
 
     private val prefs by lazy { getSharedPreferences("curral", Context.MODE_PRIVATE) }
 
@@ -76,7 +75,8 @@ class PesagemActivity : AppCompatActivity() {
         setContentView(b.root)
 
         val ehEntrada = (intent.getStringExtra("tipo") ?: "pesagem") == "entrada"
-        adapter = AnimalAdapter(animais, { pos -> removerAnimal(pos) }, { atualizarResumoPeso() }, ehEntrada)
+        adapter = AnimalAdapter(animais, { pos -> removerAnimal(pos) }, { atualizarResumoPeso() }, ehEntrada,
+            { Cadastros.lista(this, "RAÇA") })
         b.rvAnimais.layoutManager = LinearLayoutManager(this)
         b.rvAnimais.adapter = adapter
 
@@ -110,14 +110,6 @@ class PesagemActivity : AppCompatActivity() {
             b.btnComprador.setOnClickListener {
                 escolherCadastro("COMPRADOR", "Comprador") { nome ->
                     compradorSel = nome; b.btnComprador.text = "COMPRADOR: " + nome.ifBlank { "—" }
-                }
-            }
-        }
-        if (tipo == "entrada") {
-            b.btnRaca.visibility = android.view.View.VISIBLE
-            b.btnRaca.setOnClickListener {
-                escolherCadastro("RAÇA", "Raça") { nome ->
-                    racaSel = nome; b.btnRaca.text = "RAÇA: " + nome.ifBlank { "—" }
                 }
             }
         }
@@ -372,18 +364,25 @@ class PesagemActivity : AppCompatActivity() {
             beep()
             return
         }
-        // Na ENTRADA, so lê o próximo chip se o anterior estiver completo (M/F e peso)
+        // Na ENTRADA: comprador obrigatório antes do primeiro chip
+        if (tipo == "entrada" && compradorSel.isBlank()) {
+            Aviso.alerta(this, "⚠\nMARQUE O COMPRADOR\nANTES DE LER OS CHIPS")
+            beep()
+            return
+        }
+        // Na ENTRADA, so lê o próximo chip se o anterior estiver completo (M/F, peso e raça)
         if (tipo == "entrada" && animais.isNotEmpty()) {
             val ult = animais.last()
             val semSexo = ult.sexo.isBlank()
             val semPeso = (ult.peso.replace(",", ".").toDoubleOrNull() ?: 0.0) <= 0.0
-            if (semSexo || semPeso) {
-                val falta = when {
-                    semSexo && semPeso -> "MARQUE M/F E O PESO"
-                    semSexo -> "MARQUE MACHO OU FÊMEA"
-                    else -> "PREENCHA O PESO"
-                }
-                Aviso.alerta(this, "⚠\nFALTAM DADOS DO ANTERIOR\n$falta")
+            val semRaca = ult.raca.isBlank()
+            if (semSexo || semPeso || semRaca) {
+                val falta = listOfNotNull(
+                    if (semSexo) "MACHO/FÊMEA" else null,
+                    if (semPeso) "PESO" else null,
+                    if (semRaca) "RAÇA" else null
+                ).joinToString(" • ")
+                Aviso.alerta(this, "⚠\nFALTA NO ANTERIOR\n$falta")
                 beep()
                 return
             }
@@ -468,6 +467,9 @@ class PesagemActivity : AppCompatActivity() {
         if (tipo == "entrada") {
             val semSexo = animais.count { it.sexo.isBlank() }
             if (semSexo > 0) { toast("Marque MACHO (M) ou FÊMEA (F) de todos ($semSexo sem marcar)"); return }
+            val semRaca = animais.count { it.raca.isBlank() }
+            if (semRaca > 0) { toast("Selecione a RAÇA de todos ($semRaca sem raça)"); return }
+            if (compradorSel.isBlank()) { toast("Marque o COMPRADOR"); return }
         }
         if (!Sync.temToken(this)) { abrirConfig(); toast("CONFIGURE O TOKEN DE SINCRONIZAÇÃO"); return }
         val et = android.widget.EditText(this)
@@ -496,7 +498,6 @@ class PesagemActivity : AppCompatActivity() {
         val resp = Session.nome(this)
         if (resp.isNotBlank()) body.put("responsavel", resp)
         if (compradorSel.isNotBlank()) body.put("comprador", compradorSel)
-        if (racaSel.isNotBlank()) body.put("raca", racaSel)
         body.put("data", SimpleDateFormat("yyyy-MM-dd", Locale.US).format(cal.time))
         body.put("registradoEm", SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).format(Date()))
         val arr = JSONArray()
@@ -504,7 +505,7 @@ class PesagemActivity : AppCompatActivity() {
             val o = JSONObject()
             o.put("chip", a.chip)
             o.put("peso", a.peso.replace(",", ".").toDoubleOrNull() ?: 0.0)
-            if (tipo == "entrada") o.put("sexo", a.sexo)
+            if (tipo == "entrada") { o.put("sexo", a.sexo); o.put("raca", a.raca) }
             arr.put(o)
         }
         body.put("animais", arr)

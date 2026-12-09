@@ -15,7 +15,8 @@ class AnimalAdapter(
     private val itens: MutableList<Animal>,
     private val onRemover: (Int) -> Unit,
     private val onPesoChange: () -> Unit = {},
-    private val mostrarSexo: Boolean = false
+    private val mostrarSexo: Boolean = false,
+    private val racas: () -> List<String> = { emptyList() }
 ) : RecyclerView.Adapter<AnimalAdapter.VH>() {
 
     class VH(v: View) : RecyclerView.ViewHolder(v) {
@@ -25,6 +26,7 @@ class AnimalAdapter(
         val btnRemover: Button = v.findViewById(R.id.btnRemover)
         val btnMacho: Button = v.findViewById(R.id.btnMacho)
         val btnFemea: Button = v.findViewById(R.id.btnFemea)
+        val btnRaca: Button = v.findViewById(R.id.btnRaca)
         var watcher: TextWatcher? = null
     }
 
@@ -57,7 +59,7 @@ class AnimalAdapter(
         holder.etPeso.addTextChangedListener(w)
         holder.watcher = w
 
-        // Sexo (M/F) - so na entrada
+        // Sexo (M/F) e Raça - so na entrada
         if (mostrarSexo) {
             holder.btnMacho.visibility = View.VISIBLE
             holder.btnFemea.visibility = View.VISIBLE
@@ -70,9 +72,31 @@ class AnimalAdapter(
                 val pos = holder.bindingAdapterPosition
                 if (pos != RecyclerView.NO_POSITION) { itens[pos].sexo = "femea"; pintarSexo(holder, "femea") }
             }
+            holder.btnRaca.visibility = View.VISIBLE
+            holder.btnRaca.text = "RAÇA: " + animal.raca.ifBlank { "—" }
+            holder.btnRaca.setOnClickListener {
+                val pos = holder.bindingAdapterPosition
+                if (pos == RecyclerView.NO_POSITION) return@setOnClickListener
+                val nomes = racas()
+                val ctx = holder.itemView.context
+                if (nomes.isEmpty()) {
+                    android.widget.Toast.makeText(ctx, "Nenhuma raça cadastrada (cadastre no painel do Curral)", android.widget.Toast.LENGTH_SHORT).show()
+                    return@setOnClickListener
+                }
+                val arr = nomes.toTypedArray()
+                androidx.appcompat.app.AlertDialog.Builder(ctx)
+                    .setTitle("Raça")
+                    .setItems(arr) { _, i ->
+                        val p = holder.bindingAdapterPosition
+                        if (p != RecyclerView.NO_POSITION) { itens[p].raca = arr[i]; holder.btnRaca.text = "RAÇA: " + arr[i] }
+                    }
+                    .setNegativeButton("Fechar", null)
+                    .show()
+            }
         } else {
             holder.btnMacho.visibility = View.GONE
             holder.btnFemea.visibility = View.GONE
+            holder.btnRaca.visibility = View.GONE
         }
 
         holder.btnRemover.setOnClickListener {
