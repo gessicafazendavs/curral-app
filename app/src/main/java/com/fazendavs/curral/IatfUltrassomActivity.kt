@@ -261,7 +261,7 @@ class IatfUltrassomActivity : AppCompatActivity() {
         val pv = if (total > 0) vazias * 100.0 / total else 0.0
         val parto = IatfStore.janelaParto(this, lote)
         val partoTxt = if (parto != null)
-            "\n\nESTE LOTE VAI PARIR DE ${parto.first} A ${parto.second}\n(as prenhas)"
+            "\n\nESTE LOTE VAI PARIR DE ${parto.first} A ${parto.second}\nLEVAR PRO PASTO ${parto.second.split("/").getOrNull(1) ?: ""}\n(as prenhas)"
         else
             "\n\n(parto: sem data de inseminação deste lote neste aparelho)"
         AlertDialog.Builder(this)

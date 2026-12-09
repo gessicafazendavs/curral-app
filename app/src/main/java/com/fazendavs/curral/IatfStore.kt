@@ -117,7 +117,10 @@ object IatfStore {
                 maisDias(l.inseminacao, 38)?.let { out.add("LOTE $lote — FAZER ULTRASSOM: $it") }
             if (l.inseminacao.isNotBlank()) {
                 val a = maisDias(l.inseminacao, 280); val b = maisDias(l.inseminacao, 290)
-                if (a != null && b != null) out.add("LOTE $lote — PARTO PREVISTO: $a a $b")
+                if (a != null && b != null) {
+                    val pasto = b.split("/").getOrNull(1) ?: ""
+                    out.add("LOTE $lote — PARTO PREVISTO: $a a $b — LEVAR PRO PASTO $pasto")
+                }
             }
         }
         return out
