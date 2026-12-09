@@ -350,6 +350,22 @@ class PesagemActivity : AppCompatActivity() {
             beep()
             return
         }
+        // Na ENTRADA, so lê o próximo chip se o anterior estiver completo (M/F e peso)
+        if (tipo == "entrada" && animais.isNotEmpty()) {
+            val ult = animais.last()
+            val semSexo = ult.sexo.isBlank()
+            val semPeso = (ult.peso.replace(",", ".").toDoubleOrNull() ?: 0.0) <= 0.0
+            if (semSexo || semPeso) {
+                val falta = when {
+                    semSexo && semPeso -> "MARQUE M/F E O PESO"
+                    semSexo -> "MARQUE MACHO OU FÊMEA"
+                    else -> "PREENCHA O PESO"
+                }
+                Aviso.alerta(this, "⚠\nFALTAM DADOS DO ANTERIOR\n$falta")
+                beep()
+                return
+            }
+        }
         val novo = Animal(chip)
         // Peso antes do chip: pega o peso atual da balanca (se for recente). Senao fica vazio e o peso preenche quando chegar.
         val pesoRecente = if (pesoBalanca > 0 && System.currentTimeMillis() - pesoBalancaMs < 4000) pesoBalanca else 0.0
