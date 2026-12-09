@@ -55,6 +55,7 @@ class PesagemActivity : AppCompatActivity() {
 
     private val cal = Calendar.getInstance()
     private var tipo = "pesagem"
+    private var motivo = ""
 
     private val prefs by lazy { getSharedPreferences("curral", Context.MODE_PRIVATE) }
 
@@ -94,6 +95,7 @@ class PesagemActivity : AppCompatActivity() {
         // Titulo e tipo da operacao (Entrada, Saida, Pesagem, Contagem...)
         intent.getStringExtra("titulo")?.let { b.tvTitulo.text = it }
         tipo = intent.getStringExtra("tipo") ?: "pesagem"
+        motivo = intent.getStringExtra("motivo") ?: ""
 
         // Data do dia, com opcao de mudar
         atualizarData()
@@ -425,6 +427,7 @@ class PesagemActivity : AppCompatActivity() {
     private fun enviar() {
         val body = JSONObject()
         body.put("tipo", tipo)
+        if (tipo == "entrada" && motivo.isNotBlank()) body.put("motivo", motivo)
         body.put("data", SimpleDateFormat("yyyy-MM-dd", Locale.US).format(cal.time))
         body.put("registradoEm", SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).format(Date()))
         val arr = JSONArray()

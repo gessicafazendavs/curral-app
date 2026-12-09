@@ -20,7 +20,7 @@ class MainActivity : AppCompatActivity() {
         b = ActivityMainBinding.inflate(layoutInflater)
         setContentView(b.root)
 
-        b.btnEntrada.setOnClickListener { pesagem("ENTRADA", "entrada") }
+        b.btnEntrada.setOnClickListener { escolherMotivoEntrada() }
         b.btnSaida.setOnClickListener { pesagem("SAÍDA", "saida") }
         b.btnNascimento.setOnClickListener {
             startActivity(Intent(this, NascimentoActivity::class.java))
@@ -55,12 +55,27 @@ class MainActivity : AppCompatActivity() {
         Chips.atualizar(this)
     }
 
-    private fun pesagem(titulo: String, tipo: String) {
+    private fun pesagem(titulo: String, tipo: String, motivo: String = "") {
         startActivity(
             Intent(this, PesagemActivity::class.java)
                 .putExtra("titulo", titulo)
                 .putExtra("tipo", tipo)
+                .putExtra("motivo", motivo)
         )
+    }
+
+    private fun escolherMotivoEntrada() {
+        val opcoes = arrayOf("COMPRA", "NASCIMENTO", "OUTROS")
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("MOTIVO DA ENTRADA")
+            .setItems(opcoes) { _, i ->
+                when (i) {
+                    1 -> startActivity(Intent(this, NascimentoActivity::class.java))
+                    else -> pesagem("ENTRADA", "entrada", opcoes[i])
+                }
+            }
+            .setNegativeButton("CANCELAR", null)
+            .show()
     }
 
     private fun emBreve(titulo: String) {
