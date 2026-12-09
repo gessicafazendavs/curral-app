@@ -11,6 +11,12 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Portao: precisa estar logado (valida uma vez online, depois funciona offline)
+        if (!Session.logado(this)) {
+            startActivity(Intent(this, LoginActivity::class.java))
+            finish()
+            return
+        }
         b = ActivityMainBinding.inflate(layoutInflater)
         setContentView(b.root)
 
@@ -24,11 +30,17 @@ class MainActivity : AppCompatActivity() {
         b.btnIatf.setOnClickListener { startActivity(Intent(this, IatfMenuActivity::class.java)) }
         b.btnContagem.setOnClickListener { pesagem("CONTAGEM GERAL (INDEA)", "contagem") }
         b.btnSair.setOnClickListener {
+            val quem = Session.nome(this).ifBlank { "usuário" }
             androidx.appcompat.app.AlertDialog.Builder(this)
                 .setTitle("SAIR")
-                .setMessage("Sair do sistema?")
-                .setPositiveButton("SAIR") { _, _ -> finishAffinity() }
-                .setNegativeButton("NÃO", null)
+                .setMessage("Conectado como: $quem")
+                .setPositiveButton("SAIR DO APP") { _, _ -> finishAffinity() }
+                .setNeutralButton("TROCAR USUÁRIO") { _, _ ->
+                    Session.sair(this)
+                    startActivity(Intent(this, LoginActivity::class.java))
+                    finish()
+                }
+                .setNegativeButton("CANCELAR", null)
                 .show()
         }
 
