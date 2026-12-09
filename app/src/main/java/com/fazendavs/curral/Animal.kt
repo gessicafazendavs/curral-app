@@ -1,7 +1,8 @@
 package com.fazendavs.curral
 
-/** Um animal do lote: chip lido pelo bastao + peso (kg). */
+/** Um animal do lote: chip lido pelo bastao + peso (kg) + sexo (macho/femea, usado na entrada). */
 data class Animal(
     val chip: String,
-    var peso: String = ""
+    var peso: String = "",
+    var sexo: String = ""
 )

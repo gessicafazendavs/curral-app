@@ -8,12 +8,14 @@ import android.view.ViewGroup
 import android.widget.Button
 import android.widget.EditText
 import android.widget.TextView
+import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.RecyclerView
 
 class AnimalAdapter(
     private val itens: MutableList<Animal>,
     private val onRemover: (Int) -> Unit,
-    private val onPesoChange: () -> Unit = {}
+    private val onPesoChange: () -> Unit = {},
+    private val mostrarSexo: Boolean = false
 ) : RecyclerView.Adapter<AnimalAdapter.VH>() {
 
     class VH(v: View) : RecyclerView.ViewHolder(v) {
@@ -21,6 +23,8 @@ class AnimalAdapter(
         val tvChip: TextView = v.findViewById(R.id.tvChip)
         val etPeso: EditText = v.findViewById(R.id.etPeso)
         val btnRemover: Button = v.findViewById(R.id.btnRemover)
+        val btnMacho: Button = v.findViewById(R.id.btnMacho)
+        val btnFemea: Button = v.findViewById(R.id.btnFemea)
         var watcher: TextWatcher? = null
     }
 
@@ -53,9 +57,37 @@ class AnimalAdapter(
         holder.etPeso.addTextChangedListener(w)
         holder.watcher = w
 
+        // Sexo (M/F) - so na entrada
+        if (mostrarSexo) {
+            holder.btnMacho.visibility = View.VISIBLE
+            holder.btnFemea.visibility = View.VISIBLE
+            pintarSexo(holder, animal.sexo)
+            holder.btnMacho.setOnClickListener {
+                val pos = holder.bindingAdapterPosition
+                if (pos != RecyclerView.NO_POSITION) { itens[pos].sexo = "macho"; pintarSexo(holder, "macho") }
+            }
+            holder.btnFemea.setOnClickListener {
+                val pos = holder.bindingAdapterPosition
+                if (pos != RecyclerView.NO_POSITION) { itens[pos].sexo = "femea"; pintarSexo(holder, "femea") }
+            }
+        } else {
+            holder.btnMacho.visibility = View.GONE
+            holder.btnFemea.visibility = View.GONE
+        }
+
         holder.btnRemover.setOnClickListener {
             val pos = holder.bindingAdapterPosition
             if (pos != RecyclerView.NO_POSITION) onRemover(pos)
         }
+    }
+
+    private fun pintarSexo(holder: VH, sexo: String) {
+        val ctx = holder.itemView.context
+        val verde = ContextCompat.getColorStateList(ctx, R.color.verde)
+        val cinza = ContextCompat.getColorStateList(ctx, android.R.color.darker_gray)
+        holder.btnMacho.backgroundTintList = if (sexo == "macho") verde else cinza
+        holder.btnFemea.backgroundTintList = if (sexo == "femea") verde else cinza
+        holder.btnMacho.setTextColor(0xFFFFFFFF.toInt())
+        holder.btnFemea.setTextColor(0xFFFFFFFF.toInt())
     }
 }

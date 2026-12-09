@@ -71,7 +71,8 @@ class PesagemActivity : AppCompatActivity() {
         b = ActivityPesagemBinding.inflate(layoutInflater)
         setContentView(b.root)
 
-        adapter = AnimalAdapter(animais, { pos -> removerAnimal(pos) }, { atualizarResumoPeso() })
+        val ehEntrada = (intent.getStringExtra("tipo") ?: "pesagem") == "entrada"
+        adapter = AnimalAdapter(animais, { pos -> removerAnimal(pos) }, { atualizarResumoPeso() }, ehEntrada)
         b.rvAnimais.layoutManager = LinearLayoutManager(this)
         b.rvAnimais.adapter = adapter
 
@@ -408,6 +409,11 @@ class PesagemActivity : AppCompatActivity() {
             toast("Preencha o peso de todos antes de enviar ($semPeso sem peso)")
             return
         }
+        // Na entrada, todo animal precisa ter MACHO ou FÊMEA marcado
+        if (tipo == "entrada") {
+            val semSexo = animais.count { it.sexo.isBlank() }
+            if (semSexo > 0) { toast("Marque MACHO (M) ou FÊMEA (F) de todos ($semSexo sem marcar)"); return }
+        }
         if (!Sync.temToken(this)) { abrirConfig(); toast("CONFIGURE O TOKEN DE SINCRONIZAÇÃO"); return }
         AlertDialog.Builder(this)
             .setTitle("Fechar lote")
@@ -426,6 +432,7 @@ class PesagemActivity : AppCompatActivity() {
             val o = JSONObject()
             o.put("chip", a.chip)
             o.put("peso", a.peso.replace(",", ".").toDoubleOrNull() ?: 0.0)
+            if (tipo == "entrada") o.put("sexo", a.sexo)
             arr.put(o)
         }
         body.put("animais", arr)
