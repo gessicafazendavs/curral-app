@@ -33,35 +33,58 @@ class BtSpp(
     @Volatile private var lastByteMs = 0L
     private var flusher: Runnable? = null
 
-    fun connect(device: BluetoothDevice) {
+    fun connect(device: BluetoothDevice) = connect(listOf(device))
+
+    /** Tenta conectar em cada aparelho da lista, em ordem, e usa o PRIMEIRO que ligar. */
+    fun connect(devices: List<BluetoothDevice>) {
         stop()
+        if (devices.isEmpty()) { post(false, "Nenhum leitor pareado"); return }
         running = true
         thread = Thread {
             try {
                 adapter.cancelDiscovery()
-                var sock: BluetoothSocket
-                try {
-                    sock = device.createRfcommSocketToServiceRecord(SPP_UUID)
-                    sock.connect()
-                } catch (e: Exception) {
-                    // Fallback comum para alguns modulos BT
-                    try {
-                        val m = device.javaClass.getMethod("createRfcommSocket", Int::class.javaPrimitiveType)
-                        sock = m.invoke(device, 1) as BluetoothSocket
-                        sock.connect()
-                    } catch (e2: Exception) {
-                        post(false, "Falha ao conectar: ${e.message}")
+                for (device in devices) {
+                    if (!running) return@Thread
+                    val sock = tentarConectar(device)
+                    if (sock != null) {
+                        socket = sock
+                        post(true, "Conectado: ${device.name ?: device.address}")
+                        readLoop(sock.inputStream)
                         return@Thread
                     }
                 }
-                socket = sock
-                post(true, "Conectado: ${device.name ?: device.address}")
-                readLoop(sock.inputStream)
+                if (running) post(false, "Nenhum leitor ligado")
             } catch (e: Exception) {
-                post(false, "Erro: ${e.message}")
+                if (running) post(false, "Erro: ${e.message}")
             }
         }
         thread?.start()
+    }
+
+    /** Usa um socket que ja foi aberto/conectado por fora (ex.: deteccao de qual leitor esta ligado). */
+    fun usarSocket(sock: BluetoothSocket, nome: String) {
+        stop()
+        running = true
+        socket = sock
+        thread = Thread {
+            post(true, "Conectado: $nome")
+            readLoop(sock.inputStream)
+        }
+        thread?.start()
+    }
+
+    private fun tentarConectar(device: BluetoothDevice): BluetoothSocket? {
+        return try {
+            val s = device.createRfcommSocketToServiceRecord(SPP_UUID)
+            s.connect(); s
+        } catch (e: Exception) {
+            // Fallback comum para alguns modulos BT
+            try {
+                val m = device.javaClass.getMethod("createRfcommSocket", Int::class.javaPrimitiveType)
+                val s = m.invoke(device, 1) as BluetoothSocket
+                s.connect(); s
+            } catch (e2: Exception) { null }
+        }
     }
 
     private fun readLoop(input: InputStream) {
