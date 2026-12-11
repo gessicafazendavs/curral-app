@@ -140,7 +140,7 @@ class PesagemActivity : AppCompatActivity() {
             b.btnComprador.visibility = android.view.View.VISIBLE
             b.btnComprador.text = "$rotuloParceiro: —"
             b.btnComprador.setOnClickListener {
-                escolherCadastro("COMPRADOR", rotuloParceiro) { nome ->
+                escolherCadastro(if (tipo == "saida") "CLIENTE" else "FORNECEDOR", rotuloParceiro) { nome ->
                     compradorSel = nome; b.btnComprador.text = "$rotuloParceiro: " + nome.ifBlank { "—" }
                 }
             }
