@@ -426,7 +426,7 @@ class PesagemActivity : AppCompatActivity() {
         val novo = Animal(chip)
         // Mantem a ultima escolha de sexo/raca/idade: o animal novo ja vem marcado igual ao anterior,
         // pra so confirmar e mudar so quando for diferente. Guarda em prefs pra valer na proxima vez tambem.
-        if (ehEntrada) {
+        if (tipo == "entrada") {
             val ant = animais.lastOrNull()
             val sx = (ant?.sexo?.ifBlank { null }) ?: prefs.getString("ultSexo", "") ?: ""
             val rc = (ant?.raca?.ifBlank { null }) ?: prefs.getString("ultRaca", "") ?: ""
