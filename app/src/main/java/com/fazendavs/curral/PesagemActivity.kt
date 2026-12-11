@@ -71,6 +71,7 @@ class PesagemActivity : AppCompatActivity() {
     private var motivo = ""
     private var observacao = ""
     private var compradorSel = ""
+    private var rotuloParceiro = "FORNECEDOR"  // entrada=FORNECEDOR (compra de), saida=CLIENTE (vende pra)
 
     // Padrao do lote (entrada): quando SALVAR esta verde, todo chip lido ja vem com esse valor
     private var padraoSexo = ""
@@ -124,6 +125,7 @@ class PesagemActivity : AppCompatActivity() {
         // Titulo e tipo da operacao (Entrada, Saida, Pesagem, Contagem...)
         intent.getStringExtra("titulo")?.let { b.tvTitulo.text = it }
         tipo = intent.getStringExtra("tipo") ?: "pesagem"
+        rotuloParceiro = if (tipo == "saida") "CLIENTE" else "FORNECEDOR"
         motivo = intent.getStringExtra("motivo") ?: ""
 
         // Código do lote: puxa o próximo automático (01, 02, 03...)
@@ -136,9 +138,10 @@ class PesagemActivity : AppCompatActivity() {
         Cadastros.atualizar(this)
         if (tipo == "entrada" || tipo == "saida") {
             b.btnComprador.visibility = android.view.View.VISIBLE
+            b.btnComprador.text = "$rotuloParceiro: —"
             b.btnComprador.setOnClickListener {
-                escolherCadastro("COMPRADOR", "Comprador") { nome ->
-                    compradorSel = nome; b.btnComprador.text = "COMPRADOR: " + nome.ifBlank { "—" }
+                escolherCadastro("COMPRADOR", rotuloParceiro) { nome ->
+                    compradorSel = nome; b.btnComprador.text = "$rotuloParceiro: " + nome.ifBlank { "—" }
                 }
             }
         }
@@ -467,7 +470,7 @@ class PesagemActivity : AppCompatActivity() {
         }
         // ENTRADA e SAÍDA: comprador obrigatório antes do primeiro chip
         if ((tipo == "entrada" || tipo == "saida") && compradorSel.isBlank()) {
-            Aviso.alerta(this, "⚠\nMARQUE O COMPRADOR\nANTES DE LER OS CHIPS")
+            Aviso.alerta(this, "⚠\nMARQUE O $rotuloParceiro\nANTES DE LER OS CHIPS")
             beep()
             return
         }
@@ -659,9 +662,9 @@ class PesagemActivity : AppCompatActivity() {
             if (semRaca > 0) { toast("Selecione a RAÇA de todos ($semRaca sem raça)"); return }
             val semIdade = animais.count { it.idade.isBlank() }
             if (semIdade > 0) { toast("Selecione a IDADE de todos ($semIdade sem idade)"); return }
-            if (compradorSel.isBlank()) { toast("Marque o COMPRADOR"); return }
+            if (compradorSel.isBlank()) { toast("Marque o $rotuloParceiro"); return }
         }
-        if (tipo == "saida" && compradorSel.isBlank()) { toast("Marque o COMPRADOR"); return }
+        if (tipo == "saida" && compradorSel.isBlank()) { toast("Marque o $rotuloParceiro"); return }
         if (tipo == "pesagem" && b.etMotivo.text.toString().trim().isBlank()) { toast("Escreva o MOTIVO da pesagem"); return }
         if (!Sync.temToken(this)) { abrirConfig(); toast("CONFIGURE O TOKEN DE SINCRONIZAÇÃO"); return }
         val et = android.widget.EditText(this)
