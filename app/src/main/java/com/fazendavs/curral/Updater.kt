@@ -44,6 +44,32 @@ object Updater {
         }.start()
     }
 
+    /** Forca a verificacao agora (botao ATUALIZAR), com retorno pro usuario mesmo se ja estiver atualizado. */
+    fun forcar(act: Activity) {
+        main.post { if (!act.isFinishing) Toast.makeText(act, "Verificando atualização…", Toast.LENGTH_SHORT).show() }
+        Thread {
+            try {
+                val txt = httpGet(VERSION_URL)
+                if (txt == null) {
+                    main.post { if (!act.isFinishing) Toast.makeText(act, "Sem internet para verificar.", Toast.LENGTH_SHORT).show() }
+                    return@Thread
+                }
+                val o = JSONObject(txt)
+                val latest = o.getInt("versionCode")
+                val atual = versaoAtual(act)
+                if (latest > atual) {
+                    val apkUrl = o.getString("apkUrl")
+                    val nome = o.optString("versionName", latest.toString())
+                    main.post { oferecer(act, nome, apkUrl) }
+                } else {
+                    main.post { if (!act.isFinishing) Toast.makeText(act, "Você já está na versão mais recente.", Toast.LENGTH_SHORT).show() }
+                }
+            } catch (_: Exception) {
+                main.post { if (!act.isFinishing) Toast.makeText(act, "Não consegui verificar agora.", Toast.LENGTH_SHORT).show() }
+            }
+        }.start()
+    }
+
     private fun versaoAtual(act: Activity): Int {
         return try {
             val pi = act.packageManager.getPackageInfo(act.packageName, 0)

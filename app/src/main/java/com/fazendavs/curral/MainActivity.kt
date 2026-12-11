@@ -26,6 +26,12 @@ class MainActivity : AppCompatActivity() {
         b.btnConfinamento.setOnClickListener { emBreve("CONFINAMENTO") }
         b.btnIatf.setOnClickListener { startActivity(Intent(this, IatfMenuActivity::class.java)) }
         b.btnContagem.setOnClickListener { pesagem("CONTAGEM GERAL (INDEA)", "contagem") }
+        b.btnAtualizar.setOnClickListener {
+            Updater.forcar(this)
+            Chips.atualizar(this)
+            Cadastros.atualizar(this)
+        }
+
         b.btnSair.setOnClickListener {
             val quem = Session.nome(this).ifBlank { "usuário" }
             androidx.appcompat.app.AlertDialog.Builder(this)
