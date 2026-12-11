@@ -79,6 +79,7 @@ class PesagemActivity : AppCompatActivity() {
     private var salvarSexo = false
     private var salvarRaca = false
     private var salvarIdade = false
+    private var pesoEditIndex = -1  // linha que esta sendo re-pesada pelo botao EDITAR
     private val faixasIdade = arrayOf(
         "0 a 4 meses", "5 a 12 meses", "13 a 24 meses", "25 a 36 meses", "acima de 36 meses"
     )
@@ -100,7 +101,7 @@ class PesagemActivity : AppCompatActivity() {
 
         // Sexo/raca/idade agora sao escolhidos no painel de cima (nao mais na linha): linha fica so chip + peso
         adapter = AnimalAdapter(animais, { pos -> removerAnimal(pos) }, { atualizarResumoPeso() }, false,
-            { Cadastros.lista(this, "RAÇA") })
+            { Cadastros.lista(this, "RAÇA") }, { pos -> editarPeso(pos) })
         b.rvAnimais.layoutManager = LinearLayoutManager(this)
         b.rvAnimais.adapter = adapter
 
@@ -299,13 +300,24 @@ class PesagemActivity : AppCompatActivity() {
             b.tvPesoBalanca.text = "BALANÇA: ${fmtKg(p)} kg" + if (!estavel && p > 0) " (instável)" else ""
             // So grava o peso no animal quando a balanca estabiliza (E) e o peso e maior que zero
             if (estavel && p > 0) {
-                val ult = animais.lastOrNull()
                 val editandoPeso = currentFocus?.id == R.id.etPeso
-                if (ult != null && ult.peso.isBlank() && !editandoPeso) {
-                    ult.peso = fmtKg(p)
-                    adapter.notifyItemChanged(animais.size - 1)
-                    atualizarResumoPeso()
-                    beep()
+                if (!editandoPeso) {
+                    // Alvo: linha marcada pra re-pesar (botao EDITAR) se ainda sem peso; senao o ultimo sem peso
+                    var idx = -1
+                    if (pesoEditIndex in animais.indices && animais[pesoEditIndex].peso.isBlank()) {
+                        idx = pesoEditIndex
+                    } else {
+                        val last = animais.lastIndex
+                        if (last >= 0 && animais[last].peso.isBlank()) idx = last
+                    }
+                    if (idx >= 0) {
+                        animais[idx].peso = fmtKg(p)
+                        if (idx == pesoEditIndex) pesoEditIndex = -1
+                        adapter.notifyItemChanged(idx)
+                        atualizarResumoPeso()
+                        beep()
+                        autoOkSeCompleto()
+                    }
                 }
             }
         }
@@ -524,6 +536,34 @@ class PesagemActivity : AppCompatActivity() {
             "idade" -> ult.idade = valor
         }
         adapter.notifyItemChanged(animais.size - 1)
+        autoOkSeCompleto()
+    }
+
+    // OK automatico: quando o ultimo chip fica completo (chip + peso + sexo/raca/idade na entrada), ja confirma sozinho
+    private fun autoOkSeCompleto() {
+        val ult = animais.lastOrNull() ?: return
+        if (ult.confirmado) return
+        val semPeso = (ult.peso.replace(",", ".").toDoubleOrNull() ?: 0.0) <= 0.0
+        if (semPeso) return
+        if (tipo == "entrada" && (ult.sexo.isBlank() || ult.raca.isBlank() || ult.idade.isBlank())) return
+        ult.confirmado = true
+        toast("CHIP SALVO ✓")
+        if (tipo == "entrada") {
+            if (!salvarSexo) { padraoSexo = ""; b.btnPadraoSexo.text = "SEXO: —" }
+            if (!salvarRaca) { padraoRaca = ""; b.btnPadraoRaca.text = "RAÇA: —" }
+            if (!salvarIdade) { padraoIdade = ""; b.btnPadraoIdade.text = "IDADE: —" }
+        }
+    }
+
+    // Botao EDITAR na linha: limpa o peso daquela linha pra re-pesar (balança) ou digitar o certo
+    private fun editarPeso(pos: Int) {
+        if (pos !in animais.indices) return
+        pesoEditIndex = pos
+        animais[pos].peso = ""
+        animais[pos].confirmado = false
+        adapter.notifyItemChanged(pos)
+        atualizarResumoPeso()
+        toast("RE-PESE OU DIGITE O PESO DESSA LINHA")
     }
 
     // OK: confirma o ultimo chip lido (checa se esta completo) e libera o proximo.
@@ -546,6 +586,7 @@ class PesagemActivity : AppCompatActivity() {
             beep()
             return
         }
+        ult.confirmado = true
         beep()
         toast("CHIP SALVO ✓")
         // Campos nao salvos (vermelho) limpam pra reselecionar no proximo animal

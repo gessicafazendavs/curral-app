@@ -6,5 +6,6 @@ data class Animal(
     var peso: String = "",
     var sexo: String = "",
     var raca: String = "",
-    var idade: String = ""
+    var idade: String = "",
+    var confirmado: Boolean = false
 )
