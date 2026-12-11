@@ -12,6 +12,8 @@ import android.media.AudioManager
 import android.media.ToneGenerator
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.text.InputType
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -44,6 +46,16 @@ class PesagemActivity : AppCompatActivity() {
     private var sppBalanca: BtLink? = null
     private var pesoBalanca = 0.0
     private var pesoBalancaMs = 0L
+
+    // Balancas ACR1500/Heavy Duty nao mandam o peso sozinhas: respondem ao comando ";peso".
+    // Enquanto conectada, o app pergunta o peso a cada 400ms.
+    private val pollHandler = Handler(Looper.getMainLooper())
+    private val pedirPeso = object : Runnable {
+        override fun run() {
+            if (balancaConectado) sppBalanca?.send(";peso\r")
+            pollHandler.postDelayed(this, 400)
+        }
+    }
 
     private var bastaoConectado = false
     private var balancaConectado = false
@@ -139,6 +151,7 @@ class PesagemActivity : AppCompatActivity() {
         sppBalanca = Bt.autoConectarBalanca(
             this, btAdapter, prefs, ::onBalancaLinha, ::onBalancaStatus, ::onBalancaRaw
         )
+        pollHandler.post(pedirPeso)
     }
 
     // ---------- Balanca ----------
@@ -224,12 +237,13 @@ class PesagemActivity : AppCompatActivity() {
     private fun onBalancaLinha(linha: String) {
         runOnUiThread {
             b.tvBalancaRaw.text = "balança enviou: " + linha.trim().take(70)
-            val p = parsePesoBalanca(linha)
-            if (p != null && p > 0) {
-                pesoBalanca = p
-                pesoBalancaMs = System.currentTimeMillis()
-                b.tvPesoBalanca.text = "BALANÇA: ${fmtKg(p)} kg"
-                // Chip antes do peso: se o ultimo animal esta sem peso, preenche agora
+            val leit = parsePesoBalanca(linha) ?: return@runOnUiThread
+            val (p, estavel) = leit
+            pesoBalanca = p
+            pesoBalancaMs = System.currentTimeMillis()
+            b.tvPesoBalanca.text = "BALANÇA: ${fmtKg(p)} kg" + if (!estavel && p > 0) " (instável)" else ""
+            // So grava o peso no animal quando a balanca estabiliza (E) e o peso e maior que zero
+            if (estavel && p > 0) {
                 val ult = animais.lastOrNull()
                 val editandoPeso = currentFocus?.id == R.id.etPeso
                 if (ult != null && ult.peso.isBlank() && !editandoPeso) {
@@ -241,11 +255,21 @@ class PesagemActivity : AppCompatActivity() {
         }
     }
 
-    /** Extrai o peso do texto cru que a balanca manda (pega o ultimo numero). */
-    private fun parsePesoBalanca(linha: String): Double? {
+    /**
+     * Le o peso que a balanca mandou e se esta estavel.
+     * ACR1500 / Heavy Duty responde a ";peso" com "+0000.0;X;" (X: E=estavel, I=instavel, Z=zero).
+     * Outras balancas (fluxo continuo): pega o ultimo numero e considera estavel.
+     */
+    private fun parsePesoBalanca(linha: String): Pair<Double, Boolean>? {
+        val acr = Regex("([+-]?\\d{1,5}(?:[.,]\\d{1,3})?)\\s*;\\s*([IEZ])", RegexOption.IGNORE_CASE).find(linha)
+        if (acr != null) {
+            val p = acr.groupValues[1].replace(",", ".").toDoubleOrNull() ?: return null
+            return Pair(p, acr.groupValues[2].equals("E", true))
+        }
         val nums = Regex("[-+]?\\d{1,5}(?:[.,]\\d{1,3})?").findAll(linha).map { it.value }.toList()
         if (nums.isEmpty()) return null
-        return nums.last().replace(",", ".").toDoubleOrNull()
+        val p = nums.last().replace(",", ".").toDoubleOrNull() ?: return null
+        return Pair(p, true)
     }
 
     private fun atualizarData() {
@@ -641,6 +665,7 @@ class PesagemActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        pollHandler.removeCallbacks(pedirPeso)
         spp?.stop()
         sppBalanca?.stop()
     }

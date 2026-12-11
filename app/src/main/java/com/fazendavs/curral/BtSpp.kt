@@ -146,6 +146,17 @@ class BtSpp(
         main.post { onStatus(connected, msg) }
     }
 
+    override fun send(text: String) {
+        val sock = socket ?: return
+        Thread {
+            try {
+                val os = sock.outputStream
+                os.write(text.toByteArray(Charsets.US_ASCII))
+                os.flush()
+            } catch (_: Exception) {}
+        }.start()
+    }
+
     override fun stop() {
         running = false
         pararFlusher()
