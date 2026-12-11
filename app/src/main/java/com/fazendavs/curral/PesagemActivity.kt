@@ -254,6 +254,7 @@ class PesagemActivity : AppCompatActivity() {
                     ult.peso = fmtKg(p)
                     adapter.notifyItemChanged(animais.size - 1)
                     atualizarResumoPeso()
+                    beep()
                 }
             }
         }
