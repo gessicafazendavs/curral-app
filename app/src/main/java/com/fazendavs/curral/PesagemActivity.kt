@@ -150,6 +150,7 @@ class PesagemActivity : AppCompatActivity() {
                     .setItems(arrayOf("MACHO", "FÊMEA")) { _, i ->
                         padraoSexo = if (i == 0) "macho" else "femea"
                         b.btnPadraoSexo.text = "SEXO: " + if (i == 0) "MACHO" else "FÊMEA"
+                        aplicarNoUltimo("sexo", padraoSexo)
                     }
                     .setNegativeButton("FECHAR", null).show()
             }
@@ -162,7 +163,7 @@ class PesagemActivity : AppCompatActivity() {
                 if (nomes.isEmpty()) { toast("Nenhuma raça cadastrada (cadastre no painel do Curral)"); return@setOnClickListener }
                 val arr = nomes.toTypedArray()
                 AlertDialog.Builder(this).setTitle("RAÇA")
-                    .setItems(arr) { _, i -> padraoRaca = arr[i]; b.btnPadraoRaca.text = "RAÇA: " + arr[i] }
+                    .setItems(arr) { _, i -> padraoRaca = arr[i]; b.btnPadraoRaca.text = "RAÇA: " + arr[i]; aplicarNoUltimo("raca", padraoRaca) }
                     .setNegativeButton("FECHAR", null).show()
             }
             b.btnSalvarRaca.setOnClickListener {
@@ -171,7 +172,7 @@ class PesagemActivity : AppCompatActivity() {
             }
             b.btnPadraoIdade.setOnClickListener {
                 AlertDialog.Builder(this).setTitle("IDADE")
-                    .setItems(faixasIdade) { _, i -> padraoIdade = faixasIdade[i]; b.btnPadraoIdade.text = "IDADE: " + faixasIdade[i] }
+                    .setItems(faixasIdade) { _, i -> padraoIdade = faixasIdade[i]; b.btnPadraoIdade.text = "IDADE: " + faixasIdade[i]; aplicarNoUltimo("idade", padraoIdade) }
                     .setNegativeButton("FECHAR", null).show()
             }
             b.btnSalvarIdade.setOnClickListener {
@@ -458,19 +459,6 @@ class PesagemActivity : AppCompatActivity() {
             beep()
             return
         }
-        // ENTRADA: sexo/raca/idade sao escolhidos no painel de cima e aplicados em cada chip.
-        if (tipo == "entrada") {
-            val falta = listOfNotNull(
-                if (padraoSexo.isBlank()) "SEXO" else null,
-                if (padraoRaca.isBlank()) "RAÇA" else null,
-                if (padraoIdade.isBlank()) "IDADE" else null
-            )
-            if (falta.isNotEmpty()) {
-                Aviso.alerta(this, "⚠\nSELECIONE EM CIMA\n" + falta.joinToString(" • "))
-                beep()
-                return
-            }
-        }
         // Só lê o próximo chip se o anterior estiver completo
         // (entrada: M/F, peso e raça  •  saída/pesagem/contagem: peso)
         if ((tipo == "entrada" || tipo == "saida" || tipo == "pesagem" || tipo == "contagem") && animais.isNotEmpty()) {
@@ -492,11 +480,11 @@ class PesagemActivity : AppCompatActivity() {
             }
         }
         val novo = Animal(chip)
-        // Entrada: aplica o que esta selecionado no painel de cima
+        // Entrada: so o que esta SALVO (verde) ja entra automatico. O resto voce marca depois do chip lido.
         if (tipo == "entrada") {
-            novo.sexo = padraoSexo
-            novo.raca = padraoRaca
-            novo.idade = padraoIdade
+            if (salvarSexo) novo.sexo = padraoSexo
+            if (salvarRaca) novo.raca = padraoRaca
+            if (salvarIdade) novo.idade = padraoIdade
         }
         // Peso antes do chip: pega o peso atual da balanca (se for recente). Senao fica vazio e o peso preenche quando chegar.
         val pesoRecente = if (pesoBalanca > 0 && System.currentTimeMillis() - pesoBalancaMs < 4000) pesoBalanca else 0.0
@@ -524,6 +512,18 @@ class PesagemActivity : AppCompatActivity() {
             ToneGenerator(AudioManager.STREAM_MUSIC, 80)
                 .startTone(ToneGenerator.TONE_PROP_BEEP, 150)
         } catch (_: Exception) {}
+    }
+
+    // Marca o campo no ULTIMO chip lido (voce le o chip e depois marca sexo/raca/idade no painel)
+    private fun aplicarNoUltimo(campo: String, valor: String) {
+        if (tipo != "entrada" || animais.isEmpty()) return
+        val ult = animais.last()
+        when (campo) {
+            "sexo" -> ult.sexo = valor
+            "raca" -> ult.raca = valor
+            "idade" -> ult.idade = valor
+        }
+        adapter.notifyItemChanged(animais.size - 1)
     }
 
     // OK: confirma o ultimo chip lido (checa se esta completo) e libera o proximo.
