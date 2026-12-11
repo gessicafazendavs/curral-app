@@ -144,14 +144,10 @@ class PesagemActivity : AppCompatActivity() {
 
         // Tenta conectar o bastao e a balanca automaticamente (cada um no seu aparelho)
         // Bastao = AT05/RFID ; Balanca = EASY/Açores-HD. Um nunca pega o aparelho do outro.
-        spp = Bt.autoConectarBastao(this, btAdapter, prefs, ::onLinha, ::onStatus, null) { ligados, escolher ->
-            val nomes = ligados.map { (it.name ?: it.address) }.toTypedArray()
-            AlertDialog.Builder(this)
-                .setTitle("QUAL LEITOR USAR?")
-                .setItems(nomes) { _, i -> escolher(ligados[i]) }
-                .setCancelable(false)
-                .show()
-        }
+        spp = Bt.autoConectar(
+            this, btAdapter, prefs, ::onLinha, ::onStatus,
+            evitarNomes = listOf("EASY", "AÇORES", "ACORES")
+        )
         sppBalanca = Bt.autoConectarBalanca(
             this, btAdapter, prefs, ::onBalancaLinha, ::onBalancaStatus, ::onBalancaRaw
         )
