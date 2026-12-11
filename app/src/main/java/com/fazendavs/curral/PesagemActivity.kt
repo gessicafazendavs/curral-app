@@ -98,8 +98,8 @@ class PesagemActivity : AppCompatActivity() {
         b = ActivityPesagemBinding.inflate(layoutInflater)
         setContentView(b.root)
 
-        val ehEntrada = (intent.getStringExtra("tipo") ?: "pesagem") == "entrada"
-        adapter = AnimalAdapter(animais, { pos -> removerAnimal(pos) }, { atualizarResumoPeso() }, ehEntrada,
+        // Sexo/raca/idade agora sao escolhidos no painel de cima (nao mais na linha): linha fica so chip + peso
+        adapter = AnimalAdapter(animais, { pos -> removerAnimal(pos) }, { atualizarResumoPeso() }, false,
             { Cadastros.lista(this, "RAÇA") })
         b.rvAnimais.layoutManager = LinearLayoutManager(this)
         b.rvAnimais.adapter = adapter
@@ -117,6 +117,7 @@ class PesagemActivity : AppCompatActivity() {
         corBotao(b.btnBalanca, false)
         b.btnLimpar.setOnClickListener { limparLote() }
         b.btnFechar.setOnClickListener { fecharLote() }
+        b.btnOk.setOnClickListener { confirmarChip() }
         b.btnConfig.setOnClickListener { abrirConfig() }
 
         // Titulo e tipo da operacao (Entrada, Saida, Pesagem, Contagem...)
@@ -457,6 +458,19 @@ class PesagemActivity : AppCompatActivity() {
             beep()
             return
         }
+        // ENTRADA: sexo/raca/idade sao escolhidos no painel de cima e aplicados em cada chip.
+        if (tipo == "entrada") {
+            val falta = listOfNotNull(
+                if (padraoSexo.isBlank()) "SEXO" else null,
+                if (padraoRaca.isBlank()) "RAÇA" else null,
+                if (padraoIdade.isBlank()) "IDADE" else null
+            )
+            if (falta.isNotEmpty()) {
+                Aviso.alerta(this, "⚠\nSELECIONE EM CIMA\n" + falta.joinToString(" • "))
+                beep()
+                return
+            }
+        }
         // Só lê o próximo chip se o anterior estiver completo
         // (entrada: M/F, peso e raça  •  saída/pesagem/contagem: peso)
         if ((tipo == "entrada" || tipo == "saida" || tipo == "pesagem" || tipo == "contagem") && animais.isNotEmpty()) {
@@ -478,10 +492,12 @@ class PesagemActivity : AppCompatActivity() {
             }
         }
         val novo = Animal(chip)
-        // Padrao do lote: se SALVAR estiver verde, ja preenche sexo/raca/idade automatico
-        if (salvarSexo && padraoSexo.isNotBlank()) novo.sexo = padraoSexo
-        if (salvarRaca && padraoRaca.isNotBlank()) novo.raca = padraoRaca
-        if (salvarIdade && padraoIdade.isNotBlank()) novo.idade = padraoIdade
+        // Entrada: aplica o que esta selecionado no painel de cima
+        if (tipo == "entrada") {
+            novo.sexo = padraoSexo
+            novo.raca = padraoRaca
+            novo.idade = padraoIdade
+        }
         // Peso antes do chip: pega o peso atual da balanca (se for recente). Senao fica vazio e o peso preenche quando chegar.
         val pesoRecente = if (pesoBalanca > 0 && System.currentTimeMillis() - pesoBalancaMs < 4000) pesoBalanca else 0.0
         if (pesoRecente > 0) novo.peso = fmtKg(pesoRecente)
@@ -508,6 +524,36 @@ class PesagemActivity : AppCompatActivity() {
             ToneGenerator(AudioManager.STREAM_MUSIC, 80)
                 .startTone(ToneGenerator.TONE_PROP_BEEP, 150)
         } catch (_: Exception) {}
+    }
+
+    // OK: confirma o ultimo chip lido (checa se esta completo) e libera o proximo.
+    // Depois limpa os campos NAO salvos do painel de cima, pra reselecionar (lote misturado).
+    private fun confirmarChip() {
+        if (animais.isEmpty()) { toast("Nenhum chip lido ainda"); return }
+        val ult = animais.last()
+        val semPeso = (ult.peso.replace(",", ".").toDoubleOrNull() ?: 0.0) <= 0.0
+        val semSexo = tipo == "entrada" && ult.sexo.isBlank()
+        val semRaca = tipo == "entrada" && ult.raca.isBlank()
+        val semIdade = tipo == "entrada" && ult.idade.isBlank()
+        if (semPeso || semSexo || semRaca || semIdade) {
+            val falta = listOfNotNull(
+                if (semSexo) "SEXO" else null,
+                if (semPeso) "PESO" else null,
+                if (semRaca) "RAÇA" else null,
+                if (semIdade) "IDADE" else null
+            ).joinToString(" • ")
+            Aviso.alerta(this, "⚠\nFALTA\n$falta")
+            beep()
+            return
+        }
+        beep()
+        toast("CHIP SALVO ✓")
+        // Campos nao salvos (vermelho) limpam pra reselecionar no proximo animal
+        if (tipo == "entrada") {
+            if (!salvarSexo) { padraoSexo = ""; b.btnPadraoSexo.text = "SEXO: —" }
+            if (!salvarRaca) { padraoRaca = ""; b.btnPadraoRaca.text = "RAÇA: —" }
+            if (!salvarIdade) { padraoIdade = ""; b.btnPadraoIdade.text = "IDADE: —" }
+        }
     }
 
     // Pinta o botao SALVAR: verde quando salvo (puxa automatico), vermelho quando nao

@@ -134,7 +134,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:layout_marginTop="6dp"
+        android:layout_marginTop="4dp"
         android:visibility="gone">
 
         <LinearLayout
@@ -147,56 +147,77 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:layout_marginEnd="4dp"
+                android:minHeight="0dp"
+                android:paddingTop="7dp"
+                android:paddingBottom="7dp"
                 android:text="SEXO: —"
-                android:textSize="15sp" />
+                android:textSize="13sp" />
             <Button
                 android:id="@+id/btnSalvarSexo"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:minWidth="0dp"
+                android:minHeight="0dp"
+                android:paddingTop="7dp"
+                android:paddingBottom="7dp"
                 android:text="SALVAR"
-                android:textSize="14sp" />
+                android:textSize="12sp" />
         </LinearLayout>
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
-            android:layout_marginTop="4dp">
+            android:layout_marginTop="3dp">
             <Button
                 android:id="@+id/btnPadraoRaca"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:layout_marginEnd="4dp"
+                android:minHeight="0dp"
+                android:paddingTop="7dp"
+                android:paddingBottom="7dp"
                 android:text="RAÇA: —"
-                android:textSize="15sp" />
+                android:textSize="13sp" />
             <Button
                 android:id="@+id/btnSalvarRaca"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:minWidth="0dp"
+                android:minHeight="0dp"
+                android:paddingTop="7dp"
+                android:paddingBottom="7dp"
                 android:text="SALVAR"
-                android:textSize="14sp" />
+                android:textSize="12sp" />
         </LinearLayout>
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
-            android:layout_marginTop="4dp">
+            android:layout_marginTop="3dp">
             <Button
                 android:id="@+id/btnPadraoIdade"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:layout_marginEnd="4dp"
+                android:minHeight="0dp"
+                android:paddingTop="7dp"
+                android:paddingBottom="7dp"
                 android:text="IDADE: —"
-                android:textSize="15sp" />
+                android:textSize="13sp" />
             <Button
                 android:id="@+id/btnSalvarIdade"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:minWidth="0dp"
+                android:minHeight="0dp"
+                android:paddingTop="7dp"
+                android:paddingBottom="7dp"
                 android:text="SALVAR"
-                android:textSize="14sp" />
+                android:textSize="12sp" />
         </LinearLayout>
     </LinearLayout>
 
@@ -204,12 +225,12 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
-        android:layout_marginTop="8dp">
+        android:layout_marginTop="5dp">
 
         <Button
             android:id="@+id/btnConectar"
             android:layout_width="0dp"
-            android:layout_height="52dp"
+            android:layout_height="46dp"
             android:layout_weight="1"
             android:layout_marginEnd="4dp"
             android:text="BASTÃO"
@@ -218,7 +239,7 @@
         <Button
             android:id="@+id/btnBalanca"
             android:layout_width="0dp"
-            android:layout_height="52dp"
+            android:layout_height="46dp"
             android:layout_weight="1"
             android:layout_marginStart="4dp"
             android:text="⚖ BALANÇA"
@@ -309,14 +330,32 @@
         android:layout_weight="1"
         android:background="#FFFFFF" />
 
-    <Button
-        android:id="@+id/btnFechar"
+    <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="60dp"
-        android:layout_marginTop="10dp"
-        android:text="FECHAR LOTE E ENVIAR"
-        android:textSize="18sp"
-        android:backgroundTint="@color/verde"
-        android:textColor="#FFFFFF" />
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:layout_marginTop="8dp">
+
+        <Button
+            android:id="@+id/btnOk"
+            android:layout_width="84dp"
+            android:layout_height="56dp"
+            android:layout_marginEnd="6dp"
+            android:text="OK"
+            android:textSize="18sp"
+            android:textStyle="bold"
+            android:backgroundTint="@color/verdeEscuro"
+            android:textColor="#FFFFFF" />
+
+        <Button
+            android:id="@+id/btnFechar"
+            android:layout_width="0dp"
+            android:layout_height="56dp"
+            android:layout_weight="1"
+            android:text="ENVIAR LOTE"
+            android:textSize="17sp"
+            android:backgroundTint="@color/verde"
+            android:textColor="#FFFFFF" />
+    </LinearLayout>
 
 </LinearLayout>
