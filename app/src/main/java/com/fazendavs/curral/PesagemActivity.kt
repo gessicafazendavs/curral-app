@@ -424,6 +424,16 @@ class PesagemActivity : AppCompatActivity() {
             }
         }
         val novo = Animal(chip)
+        // Mantem a ultima escolha de sexo/raca/idade: o animal novo ja vem marcado igual ao anterior,
+        // pra so confirmar e mudar so quando for diferente. Guarda em prefs pra valer na proxima vez tambem.
+        if (ehEntrada) {
+            val ant = animais.lastOrNull()
+            val sx = (ant?.sexo?.ifBlank { null }) ?: prefs.getString("ultSexo", "") ?: ""
+            val rc = (ant?.raca?.ifBlank { null }) ?: prefs.getString("ultRaca", "") ?: ""
+            val id = (ant?.idade?.ifBlank { null }) ?: prefs.getString("ultIdade", "") ?: ""
+            novo.sexo = sx; novo.raca = rc; novo.idade = id
+            prefs.edit().putString("ultSexo", sx).putString("ultRaca", rc).putString("ultIdade", id).apply()
+        }
         // Peso antes do chip: pega o peso atual da balanca (se for recente). Senao fica vazio e o peso preenche quando chegar.
         val pesoRecente = if (pesoBalanca > 0 && System.currentTimeMillis() - pesoBalancaMs < 4000) pesoBalanca else 0.0
         if (pesoRecente > 0) novo.peso = fmtKg(pesoRecente)
