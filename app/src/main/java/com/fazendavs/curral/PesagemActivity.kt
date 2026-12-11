@@ -15,6 +15,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.text.InputType
+import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.Toast
@@ -70,6 +71,17 @@ class PesagemActivity : AppCompatActivity() {
     private var motivo = ""
     private var observacao = ""
     private var compradorSel = ""
+
+    // Padrao do lote (entrada): quando SALVAR esta verde, todo chip lido ja vem com esse valor
+    private var padraoSexo = ""
+    private var padraoRaca = ""
+    private var padraoIdade = ""
+    private var salvarSexo = false
+    private var salvarRaca = false
+    private var salvarIdade = false
+    private val faixasIdade = arrayOf(
+        "0 a 4 meses", "5 a 12 meses", "13 a 24 meses", "25 a 36 meses", "acima de 36 meses"
+    )
 
     private val prefs by lazy { getSharedPreferences("curral", Context.MODE_PRIVATE) }
 
@@ -127,6 +139,47 @@ class PesagemActivity : AppCompatActivity() {
                     compradorSel = nome; b.btnComprador.text = "COMPRADOR: " + nome.ifBlank { "—" }
                 }
             }
+        }
+
+        // Padrao do lote (so na entrada): SALVAR sexo/raca/idade pra puxar automatico
+        if (tipo == "entrada") {
+            b.panelPadrao.visibility = android.view.View.VISIBLE
+            b.btnPadraoSexo.setOnClickListener {
+                AlertDialog.Builder(this).setTitle("SEXO")
+                    .setItems(arrayOf("MACHO", "FÊMEA")) { _, i ->
+                        padraoSexo = if (i == 0) "macho" else "femea"
+                        b.btnPadraoSexo.text = "SEXO: " + if (i == 0) "MACHO" else "FÊMEA"
+                    }
+                    .setNegativeButton("FECHAR", null).show()
+            }
+            b.btnSalvarSexo.setOnClickListener {
+                if (!salvarSexo && padraoSexo.isBlank()) { toast("Escolha o sexo antes de salvar"); return@setOnClickListener }
+                salvarSexo = !salvarSexo; pintarSalvar(b.btnSalvarSexo, salvarSexo)
+            }
+            b.btnPadraoRaca.setOnClickListener {
+                val nomes = Cadastros.lista(this, "RAÇA")
+                if (nomes.isEmpty()) { toast("Nenhuma raça cadastrada (cadastre no painel do Curral)"); return@setOnClickListener }
+                val arr = nomes.toTypedArray()
+                AlertDialog.Builder(this).setTitle("RAÇA")
+                    .setItems(arr) { _, i -> padraoRaca = arr[i]; b.btnPadraoRaca.text = "RAÇA: " + arr[i] }
+                    .setNegativeButton("FECHAR", null).show()
+            }
+            b.btnSalvarRaca.setOnClickListener {
+                if (!salvarRaca && padraoRaca.isBlank()) { toast("Escolha a raça antes de salvar"); return@setOnClickListener }
+                salvarRaca = !salvarRaca; pintarSalvar(b.btnSalvarRaca, salvarRaca)
+            }
+            b.btnPadraoIdade.setOnClickListener {
+                AlertDialog.Builder(this).setTitle("IDADE")
+                    .setItems(faixasIdade) { _, i -> padraoIdade = faixasIdade[i]; b.btnPadraoIdade.text = "IDADE: " + faixasIdade[i] }
+                    .setNegativeButton("FECHAR", null).show()
+            }
+            b.btnSalvarIdade.setOnClickListener {
+                if (!salvarIdade && padraoIdade.isBlank()) { toast("Escolha a idade antes de salvar"); return@setOnClickListener }
+                salvarIdade = !salvarIdade; pintarSalvar(b.btnSalvarIdade, salvarIdade)
+            }
+            pintarSalvar(b.btnSalvarSexo, false)
+            pintarSalvar(b.btnSalvarRaca, false)
+            pintarSalvar(b.btnSalvarIdade, false)
         }
 
         // Data do dia, com opcao de mudar
@@ -425,6 +478,10 @@ class PesagemActivity : AppCompatActivity() {
             }
         }
         val novo = Animal(chip)
+        // Padrao do lote: se SALVAR estiver verde, ja preenche sexo/raca/idade automatico
+        if (salvarSexo && padraoSexo.isNotBlank()) novo.sexo = padraoSexo
+        if (salvarRaca && padraoRaca.isNotBlank()) novo.raca = padraoRaca
+        if (salvarIdade && padraoIdade.isNotBlank()) novo.idade = padraoIdade
         // Peso antes do chip: pega o peso atual da balanca (se for recente). Senao fica vazio e o peso preenche quando chegar.
         val pesoRecente = if (pesoBalanca > 0 && System.currentTimeMillis() - pesoBalancaMs < 4000) pesoBalanca else 0.0
         if (pesoRecente > 0) novo.peso = fmtKg(pesoRecente)
@@ -451,6 +508,13 @@ class PesagemActivity : AppCompatActivity() {
             ToneGenerator(AudioManager.STREAM_MUSIC, 80)
                 .startTone(ToneGenerator.TONE_PROP_BEEP, 150)
         } catch (_: Exception) {}
+    }
+
+    // Pinta o botao SALVAR: verde quando salvo (puxa automatico), vermelho quando nao
+    private fun pintarSalvar(btn: Button, ativo: Boolean) {
+        val cor = ContextCompat.getColor(this, if (ativo) R.color.verde else R.color.vermelho)
+        btn.backgroundTintList = android.content.res.ColorStateList.valueOf(cor)
+        btn.setTextColor(0xFFFFFFFF.toInt())
     }
 
     // ---------- Lote ----------
