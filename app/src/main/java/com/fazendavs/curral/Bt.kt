@@ -48,7 +48,7 @@ object Bt {
         return alvo
     }
 
-    /** Bastao: sempre Classico SPP (AT05/RFID). */
+    /** Bastao: sempre Classico SPP (AT05/RFID ou placa Allflex-Agrident ASR650). */
     fun autoConectar(
         ctx: Context,
         ad: BluetoothAdapter?,
@@ -56,7 +56,7 @@ object Bt {
         onLinha: (String) -> Unit,
         onStatus: (Boolean, String) -> Unit,
         addrKey: String = "bastaoAddr",
-        nomesMatch: List<String> = listOf("AT05", "RFID"),
+        nomesMatch: List<String> = listOf("AT05", "RFID", "ASR650", "AGRIDENT"),
         fallbackUnico: Boolean = true,
         excluirAddr: String = "",
         // Por padrao (bastao) nunca conecta na balanca EASY/Açores.
@@ -107,7 +107,7 @@ object Bt {
             nomesMatch = listOf("EASY", "AÇORES", "ACORES", "HD EASY"),
             fallbackUnico = false,
             excluirAddr = "",
-            evitarNomes = listOf("AT05", "RFID")
+            evitarNomes = listOf("AT05", "RFID", "ASR650", "AGRIDENT")
         ) ?: return null
         return conectarBalanca(ctx, ad, alvo, onLinha, onStatus, onRaw)
     }
