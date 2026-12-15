@@ -99,9 +99,24 @@ class IatfAplicacaoActivity : AppCompatActivity() {
 
         atualizarData()
         atualizarTotais()
+        restaurarRascunho()
+        b.etLote.addTextChangedListener(object : android.text.TextWatcher {
+            override fun afterTextChanged(s: android.text.Editable?) { salvarRascunho() }
+            override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, a: Int) {}
+            override fun onTextChanged(s: CharSequence?, st: Int, bb: Int, c: Int) {}
+        })
 
         // Tenta conectar o bastao automaticamente
         spp = Bt.autoConectar(this, btAdapter, prefs, ::onLinha, ::onStatus)
+
+        if (!Sync.temToken(this)) {
+            AlertDialog.Builder(this)
+                .setTitle("⚠ SINCRONIZAÇÃO NÃO CONFIGURADA")
+                .setMessage("Antes de lançar neste celular, configure o Endereço, a Fazenda e o Token na engrenagem (⚙).\n\nSem isso, os lançamentos NÃO são enviados e podem se perder. O que você lançar fica salvo como rascunho até configurar e enviar.")
+                .setPositiveButton("CONFIGURAR AGORA") { _, _ -> abrirConfig() }
+                .setNegativeButton("DEPOIS", null)
+                .setCancelable(false).show()
+        }
     }
 
     private fun atualizarData() {
@@ -111,7 +126,7 @@ class IatfAplicacaoActivity : AppCompatActivity() {
     private fun escolherData() {
         DatePickerDialog(
             this,
-            { _, y, m, d -> cal.set(y, m, d); atualizarData() },
+            { _, y, m, d -> cal.set(y, m, d); atualizarData(); salvarRascunho() },
             cal.get(Calendar.YEAR), cal.get(Calendar.MONTH), cal.get(Calendar.DAY_OF_MONTH)
         ).show()
     }
@@ -212,6 +227,7 @@ class IatfAplicacaoActivity : AppCompatActivity() {
         adapter.notifyItemInserted(animais.size - 1)
         b.rvAnimais.scrollToPosition(animais.size - 1)
         atualizarTotais()
+        salvarRascunho()
     }
 
     private fun beep() {
@@ -225,6 +241,7 @@ class IatfAplicacaoActivity : AppCompatActivity() {
         adapter.notifyItemRemoved(pos)
         adapter.notifyItemRangeChanged(pos, animais.size - pos)
         atualizarTotais()
+        salvarRascunho()
     }
 
     private fun atualizarTotais() {
@@ -286,6 +303,7 @@ class IatfAplicacaoActivity : AppCompatActivity() {
                 IatfStore.registrar(this, lote, tipo, dataYmd)  // cache local
                 val qtd = total
                 animais.clear(); adapter.notifyDataSetChanged(); atualizarTotais()
+                limparRascunho()
                 b.etLote.setText("")
                 b.tvStatus.text = "ENVIADO E SALVO"
                 Aviso.grande(this, "✔\nENVIADO E SALVO\n$qtd ANIMAIS")
@@ -320,6 +338,60 @@ class IatfAplicacaoActivity : AppCompatActivity() {
             conn.outputStream.use { it.write(json.toByteArray(Charsets.UTF_8)) }
             conn.responseCode in 200..299
         } catch (e: Exception) { false } finally { conn?.disconnect() }
+    }
+
+    // ---------- Rascunho: nunca perder a lista ----------
+    private fun draftKey() = "draft_" + tipo
+
+    private fun salvarRascunho() {
+        try {
+            val arr = JSONArray()
+            for (a in animais) { arr.put(JSONObject().put("chip", a.chip).put("aplicado", a.aplicado)) }
+            val o = JSONObject()
+            o.put("lote", b.etLote.text.toString())
+            o.put("dataMs", cal.timeInMillis)
+            o.put("animais", arr)
+            prefs.edit().putString(draftKey(), o.toString()).apply()
+        } catch (_: Exception) {}
+    }
+
+    private fun limparRascunho() { prefs.edit().remove(draftKey()).apply() }
+
+    private fun restaurarRascunho() {
+        val txt = prefs.getString(draftKey(), "") ?: ""
+        if (txt.isBlank()) return
+        try {
+            val o = JSONObject(txt)
+            val arr = o.optJSONArray("animais") ?: JSONArray()
+            val lote = o.optString("lote")
+            if (arr.length() == 0 && lote.isBlank()) return
+            if (lote.isNotBlank()) b.etLote.setText(lote)
+            val ms = o.optLong("dataMs", 0L)
+            if (ms > 0) { cal.timeInMillis = ms; atualizarData() }
+            animais.clear()
+            for (i in 0 until arr.length()) {
+                val a = arr.getJSONObject(i)
+                animais.add(IatfAplic(a.optString("chip"), a.optBoolean("aplicado")))
+            }
+            adapter.notifyDataSetChanged()
+            atualizarTotais()
+            if (animais.isNotEmpty()) toast("RASCUNHO RECUPERADO: ${animais.size} ANIMAIS")
+        } catch (_: Exception) {}
+    }
+
+    override fun onPause() {
+        super.onPause()
+        if (animais.isNotEmpty() || b.etLote.text.toString().isNotBlank()) salvarRascunho()
+    }
+
+    override fun onBackPressed() {
+        if (animais.isNotEmpty()) {
+            AlertDialog.Builder(this)
+                .setTitle("SAIR?")
+                .setMessage("Você tem ${animais.size} animais ainda NÃO enviados.\n\nEles ficam salvos como rascunho e voltam quando você abrir esta tela de novo. Sair mesmo assim?")
+                .setPositiveButton("SAIR") { _, _ -> finish() }
+                .setNegativeButton("FICAR", null).show()
+        } else super.onBackPressed()
     }
 
     private fun abrirConfig() {
