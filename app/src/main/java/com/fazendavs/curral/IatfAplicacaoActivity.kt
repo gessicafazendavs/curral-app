@@ -99,6 +99,7 @@ class IatfAplicacaoActivity : AppCompatActivity() {
 
         atualizarData()
         atualizarTotais()
+        b.tvStatus.text = "FAZENDA: ${Sync.fazenda(this)}"
         restaurarRascunho()
         b.etLote.addTextChangedListener(object : android.text.TextWatcher {
             override fun afterTextChanged(s: android.text.Editable?) { salvarRascunho() }
@@ -305,8 +306,9 @@ class IatfAplicacaoActivity : AppCompatActivity() {
                 animais.clear(); adapter.notifyDataSetChanged(); atualizarTotais()
                 limparRascunho()
                 b.etLote.setText("")
-                b.tvStatus.text = "ENVIADO E SALVO"
-                Aviso.grande(this, "✔\nENVIADO E SALVO\n$qtd ANIMAIS")
+                val faz = Sync.fazenda(this)
+                b.tvStatus.text = "ENVIADO • FAZENDA: $faz"
+                Aviso.grande(this, "✔\nENVIADO E SALVO\n$qtd ANIMAIS\nFAZENDA: $faz")
                 beep()
             } else {
                 b.tvStatus.text = "FALHA AO ENVIAR"
@@ -412,7 +414,8 @@ class IatfAplicacaoActivity : AppCompatActivity() {
                     .putString("url", etUrl.text.toString().trim())
                     .putString("fazenda", etFazenda.text.toString().trim())
                     .putString("token", etToken.text.toString().trim()).apply()
-                toast("CONFIGURAÇÃO SALVA")
+                b.tvStatus.text = "FAZENDA: ${Sync.fazenda(this)}"
+                toast("CONFIGURAÇÃO SALVA • FAZENDA: ${Sync.fazenda(this)}")
             }.setNegativeButton("CANCELAR", null).show()
     }
 
