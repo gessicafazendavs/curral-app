@@ -18,7 +18,8 @@ object Sync {
     private fun baseUrl(ctx: Context) =
         ((prefs(ctx).getString("syncUrl", "") ?: "").ifBlank { URL_PADRAO }).trimEnd('/')
     private fun token(ctx: Context) = prefs(ctx).getString("token", "") ?: ""
-    fun fazenda(ctx: Context) = (prefs(ctx).getString("fazenda", "") ?: "").ifBlank { "VS" }
+    // Travado em VS: todos os celulares mandam pro mesmo lugar (nao digitar nome de fazenda).
+    fun fazenda(ctx: Context) = "VS"
 
     fun temToken(ctx: Context) = token(ctx).isNotBlank()
 
