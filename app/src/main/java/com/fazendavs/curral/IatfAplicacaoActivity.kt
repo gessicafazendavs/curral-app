@@ -43,6 +43,7 @@ class IatfAplicacaoActivity : AppCompatActivity() {
 
     private var ultimoChip = ""
     private var ultimoChipMs = 0L
+    private var chipPendente = ""
 
     private val cal = Calendar.getInstance()
     private var tipo = "iatf_implante"
@@ -77,6 +78,14 @@ class IatfAplicacaoActivity : AppCompatActivity() {
         b.btnConfig.setOnClickListener { abrirConfig() }
         b.btnData.setOnClickListener { escolherData() }
         b.btnSalvar.setOnClickListener { salvar() }
+        b.btnSim.setOnClickListener { confirmar(true) }
+        b.btnNao.setOnClickListener { confirmar(false) }
+        b.btnChipManual.setOnClickListener {
+            val c = b.etChipManual.text.toString().filter { it.isDigit() }
+            if (c.length !in 14..16) { toast("CHIP INVÁLIDO (15 DÍGITOS)"); return@setOnClickListener }
+            b.etChipManual.setText("")
+            prepararAnimal(c)
+        }
 
         // Numeracao automatica do lote (so no implante, que inicia um novo ciclo)
         if (tipo == "iatf_implante") {
@@ -160,19 +169,17 @@ class IatfAplicacaoActivity : AppCompatActivity() {
         val agora = System.currentTimeMillis()
         if (digitos == ultimoChip && agora - ultimoChipMs < 2000) return
         ultimoChip = digitos; ultimoChipMs = agora
-        runOnUiThread { adicionar(digitos) }
+        runOnUiThread { prepararAnimal(digitos) }
     }
 
-    private fun adicionar(chip: String) {
+    /** Chip lido/digitado: implante entra direto (todo animal recebe);
+     *  hormonio/inseminacao abrem os botoes SIM/NAO pra confirmar cada animal. */
+    private fun prepararAnimal(chip: String) {
+        if (chipPendente.isNotEmpty()) { toast("CONFIRME O ANTERIOR: SIM OU NÃO"); return }
         if (animais.any { it.chip == chip }) { toast("CHIP JÁ LANÇADO"); return }
-        animais.add(IatfAplic(chip, true))   // ao ler, ja marca SIM automatico
-        adapter.notifyItemInserted(animais.size - 1)
-        b.rvAnimais.scrollToPosition(animais.size - 1)
-        atualizarTotais()
-        beep()
 
         // Hormonio/Inseminacao: no 1o chip, puxa o mesmo lote do implante
-        if (animais.size == 1 && b.etLote.text.toString().isBlank() &&
+        if (animais.isEmpty() && b.etLote.text.toString().isBlank() &&
             (tipo == "iatf_hormonio" || tipo == "iatf_inseminacao")) {
             val lp = IatfStore.lotePendente(this, tipo)
             if (lp.isNotBlank()) {
@@ -180,6 +187,31 @@ class IatfAplicacaoActivity : AppCompatActivity() {
                 toast("LOTE $lp (DO IMPLANTE)")
             }
         }
+
+        if (tipo == "iatf_implante") {
+            adicionarConfirmado(chip, true)   // implante: todo animal recebe
+        } else {
+            chipPendente = chip
+            b.tvChipLido.text = "CHIP: $chip"
+            b.painelConfirmar.visibility = android.view.View.VISIBLE
+        }
+        beep()
+    }
+
+    private fun confirmar(aplicado: Boolean) {
+        val chip = chipPendente
+        if (chip.isBlank()) return
+        chipPendente = ""
+        b.painelConfirmar.visibility = android.view.View.GONE
+        b.tvChipLido.text = "CHIP:"
+        adicionarConfirmado(chip, aplicado)
+    }
+
+    private fun adicionarConfirmado(chip: String, aplicado: Boolean) {
+        animais.add(IatfAplic(chip, aplicado))
+        adapter.notifyItemInserted(animais.size - 1)
+        b.rvAnimais.scrollToPosition(animais.size - 1)
+        atualizarTotais()
     }
 
     private fun beep() {

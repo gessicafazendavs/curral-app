@@ -100,6 +100,88 @@
         android:textSize="14sp"
         android:textColor="@color/vermelho" />
 
+    <!-- Digitar o chip na mao + OK (quando o bastao nao ler) -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:layout_marginTop="8dp"
+        android:gravity="center_vertical">
+
+        <EditText
+            android:id="@+id/etChipManual"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:background="#FFFFFF"
+            android:padding="12dp"
+            android:hint="DIGITAR CHIP"
+            android:inputType="number"
+            android:textSize="16sp" />
+
+        <Button
+            android:id="@+id/btnChipManual"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:text="OK"
+            android:textSize="16sp"
+            android:backgroundTint="@color/verde"
+            android:textColor="#FFFFFF" />
+    </LinearLayout>
+
+    <!-- Confirmacao SIM/NAO do animal lido -->
+    <LinearLayout
+        android:id="@+id/painelConfirmar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:background="#FFF8E1"
+        android:padding="12dp"
+        android:layout_marginTop="8dp"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/tvChipLido"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="CHIP:"
+            android:textSize="18sp"
+            android:textStyle="bold"
+            android:textColor="@color/verdeEscuro" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginTop="8dp">
+
+            <Button
+                android:id="@+id/btnSim"
+                android:layout_width="0dp"
+                android:layout_height="64dp"
+                android:layout_weight="1"
+                android:layout_marginEnd="6dp"
+                android:text="SIM"
+                android:textSize="20sp"
+                android:textStyle="bold"
+                android:backgroundTint="@color/verde"
+                android:textColor="#FFFFFF" />
+
+            <Button
+                android:id="@+id/btnNao"
+                android:layout_width="0dp"
+                android:layout_height="64dp"
+                android:layout_weight="1"
+                android:layout_marginStart="6dp"
+                android:text="NÃO"
+                android:textSize="20sp"
+                android:textStyle="bold"
+                android:backgroundTint="@color/vermelho"
+                android:textColor="#FFFFFF" />
+        </LinearLayout>
+    </LinearLayout>
+
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
