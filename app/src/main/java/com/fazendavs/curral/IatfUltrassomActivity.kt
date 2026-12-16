@@ -183,6 +183,8 @@ class IatfUltrassomActivity : AppCompatActivity() {
         b.rvAnimais.scrollToPosition(animais.size - 1)
         atualizarTotais()
         beep()
+        // Resultado bem destacado (chama atencao): verde=prenha, vermelho=vazia
+        if (prenha) Aviso.grande(this, "PRENHA") else Aviso.alerta(this, "VAZIA")
     }
 
     /** Vazia: puxa o historico do chip (ultimos 9 meses). Se der 3x, pede pra descartar. */
