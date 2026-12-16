@@ -17,7 +17,8 @@ class AnimalAdapter(
     private val onPesoChange: () -> Unit = {},
     private val mostrarSexo: Boolean = false,
     private val racas: () -> List<String> = { emptyList() },
-    private val onEditar: (Int) -> Unit = {}
+    private val onEditar: (Int) -> Unit = {},
+    private val mostrarPeso: Boolean = true
 ) : RecyclerView.Adapter<AnimalAdapter.VH>() {
 
     class VH(v: View) : RecyclerView.ViewHolder(v) {
@@ -65,6 +66,9 @@ class AnimalAdapter(
         }
         holder.etPeso.addTextChangedListener(w)
         holder.watcher = w
+
+        // Contagem (INDEA): sem peso, so conta o chip
+        holder.etPeso.visibility = if (mostrarPeso) View.VISIBLE else View.GONE
 
         // Sexo (M/F) e Raça - so na entrada
         if (mostrarSexo) {
@@ -122,7 +126,7 @@ class AnimalAdapter(
         }
 
         // Botao EDITAR: aparece na linha que ja tem peso (pra corrigir/re-pesar)
-        holder.btnEditar.visibility = if (animal.peso.isNotBlank()) View.VISIBLE else View.GONE
+        holder.btnEditar.visibility = if (mostrarPeso && animal.peso.isNotBlank()) View.VISIBLE else View.GONE
         holder.btnEditar.setOnClickListener {
             val pos = holder.bindingAdapterPosition
             if (pos != RecyclerView.NO_POSITION) onEditar(pos)

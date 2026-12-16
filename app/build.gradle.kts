@@ -11,8 +11,8 @@ android {
         applicationId = "com.fazendavs.curral"
         minSdk = 24
         targetSdk = 34
-        versionCode = 102
-        versionName = "9.22"
+        versionCode = 103
+        versionName = "9.23"
     }
 
     signingConfigs {

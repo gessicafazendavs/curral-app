@@ -100,9 +100,11 @@ class PesagemActivity : AppCompatActivity() {
         b = ActivityPesagemBinding.inflate(layoutInflater)
         setContentView(b.root)
 
+        // Tipo da operacao (precisa antes de montar a lista: contagem nao mostra peso)
+        tipo = intent.getStringExtra("tipo") ?: "pesagem"
         // Sexo/raca/idade agora sao escolhidos no painel de cima (nao mais na linha): linha fica so chip + peso
         adapter = AnimalAdapter(animais, { pos -> removerAnimal(pos) }, { atualizarResumoPeso() }, false,
-            { Cadastros.lista(this, "RAÇA") }, { pos -> editarPeso(pos) })
+            { Cadastros.lista(this, "RAÇA") }, { pos -> editarPeso(pos) }, mostrarPeso = tipo != "contagem")
         b.rvAnimais.layoutManager = LinearLayoutManager(this)
         b.rvAnimais.adapter = adapter
 
@@ -133,6 +135,17 @@ class PesagemActivity : AppCompatActivity() {
 
         // Pesagem de rotina: campo de motivo (obrigatório ao fechar)
         if (tipo == "pesagem") b.rowMotivo.visibility = android.view.View.VISIBLE
+        // Contagem geral (INDEA): nome do lote + esconde tudo de peso e balança (só conta o chip)
+        if (tipo == "contagem") {
+            b.rowMotivo.visibility = android.view.View.VISIBLE
+            b.tvMotivoLabel.text = "Nome: "
+            b.etMotivo.hint = "nome do lote"
+            b.btnBalanca.visibility = android.view.View.GONE
+            b.tvPesoBalanca.visibility = android.view.View.GONE
+            b.tvBalancaRaw.visibility = android.view.View.GONE
+            b.tvPesoResumo.visibility = android.view.View.GONE
+            b.thPeso.visibility = android.view.View.GONE
+        }
 
         // Comprador (entrada/saída) e Raça (entrada): selecionados dos cadastros do painel
         Cadastros.atualizar(this)
@@ -207,10 +220,13 @@ class PesagemActivity : AppCompatActivity() {
             this, btAdapter, prefs, ::onLinha, ::onStatus,
             evitarNomes = listOf("EASY", "AÇORES", "ACORES")
         )
-        sppBalanca = Bt.autoConectarBalanca(
-            this, btAdapter, prefs, ::onBalancaLinha, ::onBalancaStatus, ::onBalancaRaw
-        )
-        pollHandler.post(pedirPeso)
+        // Contagem nao usa balança
+        if (tipo != "contagem") {
+            sppBalanca = Bt.autoConectarBalanca(
+                this, btAdapter, prefs, ::onBalancaLinha, ::onBalancaStatus, ::onBalancaRaw
+            )
+            pollHandler.post(pedirPeso)
+        }
     }
 
     // ---------- Balanca ----------
@@ -476,7 +492,7 @@ class PesagemActivity : AppCompatActivity() {
         }
         // Só lê o próximo chip se o anterior estiver completo
         // (entrada: M/F, peso e raça  •  saída/pesagem/contagem: peso)
-        if ((tipo == "entrada" || tipo == "saida" || tipo == "pesagem" || tipo == "contagem") && animais.isNotEmpty()) {
+        if ((tipo == "entrada" || tipo == "saida" || tipo == "pesagem") && animais.isNotEmpty()) {
             val ult = animais.last()
             val semPeso = (ult.peso.replace(",", ".").toDoubleOrNull() ?: 0.0) <= 0.0
             val semSexo = tipo == "entrada" && ult.sexo.isBlank()
@@ -495,6 +511,7 @@ class PesagemActivity : AppCompatActivity() {
             }
         }
         val novo = Animal(chip)
+        if (tipo == "contagem") novo.confirmado = true  // conta na hora, sem peso
         // Entrada: so o que esta SALVO (verde) ja entra automatico. O resto voce marca depois do chip lido.
         if (tipo == "entrada") {
             if (salvarSexo) novo.sexo = padraoSexo
@@ -546,7 +563,7 @@ class PesagemActivity : AppCompatActivity() {
     private fun autoOkSeCompleto() {
         val ult = animais.lastOrNull() ?: return
         if (ult.confirmado) return
-        val semPeso = (ult.peso.replace(",", ".").toDoubleOrNull() ?: 0.0) <= 0.0
+        val semPeso = tipo != "contagem" && (ult.peso.replace(",", ".").toDoubleOrNull() ?: 0.0) <= 0.0
         if (semPeso) return
         if (tipo == "entrada" && (ult.sexo.isBlank() || ult.raca.isBlank() || ult.idade.isBlank())) return
         ult.confirmado = true
@@ -574,7 +591,7 @@ class PesagemActivity : AppCompatActivity() {
     private fun confirmarChip() {
         if (animais.isEmpty()) { toast("Nenhum chip lido ainda"); return }
         val ult = animais.last()
-        val semPeso = (ult.peso.replace(",", ".").toDoubleOrNull() ?: 0.0) <= 0.0
+        val semPeso = tipo != "contagem" && (ult.peso.replace(",", ".").toDoubleOrNull() ?: 0.0) <= 0.0
         val semSexo = tipo == "entrada" && ult.sexo.isBlank()
         val semRaca = tipo == "entrada" && ult.raca.isBlank()
         val semIdade = tipo == "entrada" && ult.idade.isBlank()
@@ -649,10 +666,13 @@ class PesagemActivity : AppCompatActivity() {
     private fun fecharLote() {
         if (animais.isEmpty()) { toast("Nenhum animal no lote"); return }
         // Trava: so envia com TODOS os campos preenchidos (todo animal precisa de peso valido)
-        val semPeso = animais.count { (it.peso.replace(",", ".").toDoubleOrNull() ?: 0.0) <= 0.0 }
-        if (semPeso > 0) {
-            toast("Preencha o peso de todos antes de enviar ($semPeso sem peso)")
-            return
+        // Contagem (INDEA) nao tem peso: pula essa trava
+        if (tipo != "contagem") {
+            val semPeso = animais.count { (it.peso.replace(",", ".").toDoubleOrNull() ?: 0.0) <= 0.0 }
+            if (semPeso > 0) {
+                toast("Preencha o peso de todos antes de enviar ($semPeso sem peso)")
+                return
+            }
         }
         // Na entrada, todo animal precisa ter MACHO ou FÊMEA marcado
         if (tipo == "entrada") {
@@ -666,6 +686,7 @@ class PesagemActivity : AppCompatActivity() {
         }
         if (tipo == "saida" && compradorSel.isBlank()) { toast("Marque o $rotuloParceiro"); return }
         if (tipo == "pesagem" && b.etMotivo.text.toString().trim().isBlank()) { toast("Escreva o MOTIVO da pesagem"); return }
+        if (tipo == "contagem" && b.etMotivo.text.toString().trim().isBlank()) { toast("Escreva o NOME DO LOTE"); return }
         if (!Sync.temToken(this)) { abrirConfig(); toast("CONFIGURE O TOKEN DE SINCRONIZAÇÃO"); return }
         val et = android.widget.EditText(this)
         et.hint = "Observação (opcional)"
@@ -686,7 +707,7 @@ class PesagemActivity : AppCompatActivity() {
     private fun enviar() {
         val body = JSONObject()
         body.put("tipo", tipo)
-        val motivoFinal = if (tipo == "pesagem") b.etMotivo.text.toString().trim() else motivo
+        val motivoFinal = if (tipo == "pesagem" || tipo == "contagem") b.etMotivo.text.toString().trim() else motivo
         if (motivoFinal.isNotBlank()) body.put("motivo", motivoFinal)
         val codigoLote = b.etCodigo.text.toString().trim()
         if (codigoLote.isNotBlank()) body.put("codigo", codigoLote)
