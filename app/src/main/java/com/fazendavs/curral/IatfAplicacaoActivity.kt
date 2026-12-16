@@ -44,6 +44,7 @@ class IatfAplicacaoActivity : AppCompatActivity() {
     private var ultimoChip = ""
     private var ultimoChipMs = 0L
     private var chipPendente = ""
+    private var horaInicioMs = 0L   // hormonio: hora do 1o animal (inicio da aplicacao)
 
     private val cal = Calendar.getInstance()
     private var tipo = "iatf_implante"
@@ -224,6 +225,7 @@ class IatfAplicacaoActivity : AppCompatActivity() {
     }
 
     private fun adicionarConfirmado(chip: String, aplicado: Boolean) {
+        if (horaInicioMs == 0L) horaInicioMs = System.currentTimeMillis()  // marca o inicio no 1o animal
         animais.add(IatfAplic(chip, aplicado))
         adapter.notifyItemInserted(animais.size - 1)
         b.rvAnimais.scrollToPosition(animais.size - 1)
@@ -287,6 +289,12 @@ class IatfAplicacaoActivity : AppCompatActivity() {
         body.put("total", total)
         body.put("sim", sim)
         body.put("nao", nao)
+        if (tipo == "iatf_hormonio") {
+            val fmtH = SimpleDateFormat("HH:mm", Locale("pt", "BR"))
+            val ini = if (horaInicioMs > 0L) horaInicioMs else System.currentTimeMillis()
+            body.put("horaInicio", fmtH.format(Date(ini)))
+            body.put("horaFim", fmtH.format(Date()))
+        }
         val arr = JSONArray()
         for (a in animais) {
             val o = JSONObject()
@@ -303,6 +311,7 @@ class IatfAplicacaoActivity : AppCompatActivity() {
             if (ok) {
                 IatfStore.registrar(this, lote, tipo, dataYmd)  // cache local
                 val qtd = total
+                horaInicioMs = 0L   // zera pro proximo lote
                 animais.clear(); adapter.notifyDataSetChanged(); atualizarTotais()
                 limparRascunho()
                 b.etLote.setText("")
