@@ -36,6 +36,21 @@ object Chips {
         prefs.edit().putString("chipsCache", set.joinToString(",")).apply()
     }
 
+    /** Conjunto de chips ATIVOS (cadastrados e ainda no rebanho) conhecidos no aparelho. */
+    fun ativos(ctx: Context): Set<String> {
+        val prefs = ctx.getSharedPreferences("curral", Context.MODE_PRIVATE)
+        return (prefs.getString("chipsCache", "") ?: "")
+            .split(",").filter { it.isNotBlank() }.toHashSet()
+    }
+
+    /** Se o aparelho já baixou alguma lista de ativos (pra não bloquear quando está vazia/offline). */
+    fun temLista(ctx: Context): Boolean = ativos(ctx).isNotEmpty()
+
+    fun estaAtivo(ctx: Context, chip: String): Boolean {
+        val d = chip.filter { it.isDigit() }
+        return d.isNotBlank() && ativos(ctx).contains(d)
+    }
+
     fun atualizar(ctx: Context, aoTerminar: ((Set<String>) -> Unit)? = null) {
         val prefs = ctx.getSharedPreferences("curral", Context.MODE_PRIVATE)
         val gadoUrl = (prefs.getString("chipsUrl", "") ?: "").ifBlank { PADRAO }

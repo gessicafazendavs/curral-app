@@ -163,6 +163,8 @@ class IatfUltrassomActivity : AppCompatActivity() {
     private fun perguntarResultado(chip: String) {
         if (perguntando) return
         if (animais.any { it.chip == chip }) { toast("CHIP JÁ LANÇADO"); return }
+        // Ultrassom (IATF) so aceita chip ATIVO (ja cadastrado).
+        if (Chips.temLista(this) && !Chips.estaAtivo(this, chip)) { toast("CHIP NÃO REGISTRADO"); return }
         perguntando = true
         AlertDialog.Builder(this)
             .setTitle(chip)

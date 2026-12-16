@@ -462,8 +462,8 @@ class PesagemActivity : AppCompatActivity() {
             beep()
             return
         }
-        // PESAGEM e CONTAGEM: só vale animal ativo. Chip que deu saída / não existe: recusa.
-        if ((tipo == "pesagem" || tipo == "contagem") && !chipsCadastrados.contains(chip)) {
+        // SAÍDA, PESAGEM e CONTAGEM: só vale animal ATIVO. Chip que deu saída / não existe: recusa.
+        if ((tipo == "pesagem" || tipo == "contagem" || tipo == "saida") && !chipsCadastrados.contains(chip)) {
             Aviso.alerta(this, "⚠\nCHIP NÃO REGISTRADO\nANIMAL NÃO ESTÁ ATIVO")
             beep()
             return

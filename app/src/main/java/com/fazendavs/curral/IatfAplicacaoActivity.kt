@@ -194,6 +194,8 @@ class IatfAplicacaoActivity : AppCompatActivity() {
     private fun prepararAnimal(chip: String) {
         if (chipPendente.isNotEmpty()) { toast("CONFIRME O ANTERIOR: SIM OU NÃO"); return }
         if (animais.any { it.chip == chip }) { toast("CHIP JÁ LANÇADO"); return }
+        // IATF so aceita chip ATIVO (ja cadastrado). Chip novo nao entra aqui.
+        if (Chips.temLista(this) && !Chips.estaAtivo(this, chip)) { toast("CHIP NÃO REGISTRADO"); return }
 
         // Hormonio/Inseminacao: no 1o chip, puxa o mesmo lote do implante
         if (animais.isEmpty() && b.etLote.text.toString().isBlank() &&
