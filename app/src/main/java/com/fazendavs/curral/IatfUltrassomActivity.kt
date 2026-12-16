@@ -187,11 +187,11 @@ class IatfUltrassomActivity : AppCompatActivity() {
         b.rvAnimais.scrollToPosition(animais.size - 1)
         atualizarTotais()
         beep()
-        // Resultado bem destacado (chama atencao) + plaquinha do pasto: verde=prenha, vermelho=vazia
+        // Resultado com a mesma plaquinha do relatorio (VS NN). Sem pasto: so o aviso grande.
         val pp = b.etPastoPrenhas.text.toString().trim()
         val pv = b.etPastoVazias.text.toString().trim()
-        if (prenha) Aviso.grande(this, if (pp.isNotBlank()) "PRENHA\nLEVAR PRO PASTO $pp" else "PRENHA")
-        else Aviso.alerta(this, if (pv.isNotBlank()) "VAZIA\nLEVAR PRO PASTO $pv" else "VAZIA")
+        if (prenha) { if (pp.isNotBlank()) Aviso.plaquinhaPasto(this, "PRENHA", pp, "#2E7D32") else Aviso.grande(this, "PRENHA") }
+        else { if (pv.isNotBlank()) Aviso.plaquinhaPasto(this, "VAZIA", pv, "#D32F2F") else Aviso.alerta(this, "VAZIA") }
     }
 
     override fun onPause() {
