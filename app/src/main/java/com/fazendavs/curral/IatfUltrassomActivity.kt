@@ -76,6 +76,10 @@ class IatfUltrassomActivity : AppCompatActivity() {
         b.btnSalvar.setOnClickListener { salvar() }
         b.btnChipManual.setOnClickListener { chipManual() }
         b.etChipManual.setOnEditorActionListener { _, _, _ -> chipManual(); true }
+        // Pastos (prenhas / vazias): guarda e puxa pra plaquinha do aviso
+        val prefsPasto = getSharedPreferences("curral", MODE_PRIVATE)
+        b.etPastoPrenhas.setText(prefsPasto.getString("pastoPrenhas", "") ?: "")
+        b.etPastoVazias.setText(prefsPasto.getString("pastoVazias", "") ?: "")
 
         atualizarData()
         atualizarTotais()
@@ -183,8 +187,19 @@ class IatfUltrassomActivity : AppCompatActivity() {
         b.rvAnimais.scrollToPosition(animais.size - 1)
         atualizarTotais()
         beep()
-        // Resultado bem destacado (chama atencao): verde=prenha, vermelho=vazia
-        if (prenha) Aviso.grande(this, "PRENHA") else Aviso.alerta(this, "VAZIA")
+        // Resultado bem destacado (chama atencao) + plaquinha do pasto: verde=prenha, vermelho=vazia
+        val pp = b.etPastoPrenhas.text.toString().trim()
+        val pv = b.etPastoVazias.text.toString().trim()
+        if (prenha) Aviso.grande(this, if (pp.isNotBlank()) "PRENHA\nLEVAR PRO PASTO $pp" else "PRENHA")
+        else Aviso.alerta(this, if (pv.isNotBlank()) "VAZIA\nLEVAR PRO PASTO $pv" else "VAZIA")
+    }
+
+    override fun onPause() {
+        super.onPause()
+        getSharedPreferences("curral", MODE_PRIVATE).edit()
+            .putString("pastoPrenhas", b.etPastoPrenhas.text.toString().trim())
+            .putString("pastoVazias", b.etPastoVazias.text.toString().trim())
+            .apply()
     }
 
     /** Vazia: puxa o historico do chip (ultimos 9 meses). Se der 3x, pede pra descartar. */
