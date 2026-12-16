@@ -122,6 +122,8 @@ class PesagemActivity : AppCompatActivity() {
         b.btnLimpar.setOnClickListener { limparLote() }
         b.btnFechar.setOnClickListener { fecharLote() }
         b.btnOk.setOnClickListener { confirmarChip() }
+        // Pesagem de rotina: sem OK, o peso entra automatico; so fica o ENVIAR embaixo
+        if (tipo == "pesagem") b.btnOk.visibility = android.view.View.GONE
         b.btnConfig.setOnClickListener { abrirConfig() }
 
         // Titulo e tipo da operacao (Entrada, Saida, Pesagem, Contagem...)
@@ -133,8 +135,7 @@ class PesagemActivity : AppCompatActivity() {
         // Código do lote: puxa o próximo automático (01, 02, 03...)
         b.etCodigo.setText(Lote.proximo(this))
 
-        // Pesagem de rotina: campo de motivo (obrigatório ao fechar)
-        if (tipo == "pesagem") b.rowMotivo.visibility = android.view.View.VISIBLE
+        // Pesagem de rotina: motivo e código são pedidos só no envio (não no topo)
         // Contagem geral (INDEA): nome do lote + esconde tudo de peso e balança (só conta o chip)
         if (tipo == "contagemsimples") {
             b.rowMotivo.visibility = android.view.View.VISIBLE
@@ -492,7 +493,7 @@ class PesagemActivity : AppCompatActivity() {
         }
         // Só lê o próximo chip se o anterior estiver completo
         // (entrada: M/F, peso e raça  •  saída/pesagem/contagem: peso)
-        if ((tipo == "entrada" || tipo == "saida" || tipo == "pesagem" || tipo == "contagem") && animais.isNotEmpty()) {
+        if ((tipo == "entrada" || tipo == "saida" || tipo == "contagem") && animais.isNotEmpty()) {
             val ult = animais.last()
             val semPeso = (ult.peso.replace(",", ".").toDoubleOrNull() ?: 0.0) <= 0.0
             val semSexo = tipo == "entrada" && ult.sexo.isBlank()
@@ -685,9 +686,37 @@ class PesagemActivity : AppCompatActivity() {
             if (compradorSel.isBlank()) { toast("Marque o $rotuloParceiro"); return }
         }
         if (tipo == "saida" && compradorSel.isBlank()) { toast("Marque o $rotuloParceiro"); return }
-        if (tipo == "pesagem" && b.etMotivo.text.toString().trim().isBlank()) { toast("Escreva o MOTIVO da pesagem"); return }
         if (tipo == "contagemsimples" && b.etMotivo.text.toString().trim().isBlank()) { toast("Escreva o NOME DO LOTE"); return }
         if (!Sync.temToken(this)) { abrirConfig(); toast("CONFIGURE O TOKEN DE SINCRONIZAÇÃO"); return }
+        // Pesagem de rotina: no envio pergunta MOTIVO e CÓDIGO (código já vem aleatório)
+        if (tipo == "pesagem") {
+            val dp2 = resources.displayMetrics.density
+            val pad = (16 * dp2).toInt()
+            val ll = android.widget.LinearLayout(this)
+            ll.orientation = android.widget.LinearLayout.VERTICAL
+            ll.setPadding(pad, (8 * dp2).toInt(), pad, 0)
+            val etMot = android.widget.EditText(this)
+            etMot.hint = "Motivo da pesagem"
+            etMot.inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            val etCod = android.widget.EditText(this)
+            etCod.hint = "Código do lote"
+            etCod.inputType = android.text.InputType.TYPE_CLASS_NUMBER
+            etCod.setText(Lote.aleatorio())
+            ll.addView(etMot); ll.addView(etCod)
+            AlertDialog.Builder(this)
+                .setTitle("Fechar lote")
+                .setMessage("Enviar ${animais.size} animais?")
+                .setView(ll)
+                .setPositiveButton("Enviar") { _, _ ->
+                    val mot = etMot.text.toString().trim()
+                    if (mot.isBlank()) { toast("Escreva o MOTIVO da pesagem"); return@setPositiveButton }
+                    b.etMotivo.setText(mot)
+                    b.etCodigo.setText(etCod.text.toString().trim().ifBlank { Lote.aleatorio() })
+                    enviar()
+                }
+                .setNegativeButton("Não", null).show()
+            return
+        }
         val et = android.widget.EditText(this)
         et.hint = "Observação (opcional)"
         et.setText(observacao)
@@ -748,9 +777,11 @@ class PesagemActivity : AppCompatActivity() {
                 animais.clear(); adapter.notifyDataSetChanged(); atualizarContador()
                 b.tvStatus.text = "ENVIADO E SALVO"
                 avisoGrandeEnviado(qtd)
-                // Lote salvo: avança o código pro próximo (01 -> 02...)
-                Lote.usado(this, codigoLote)
-                b.etCodigo.setText(Lote.proximo(this))
+                // Lote salvo: avança o código pro próximo (01 -> 02...). Pesagem usa código aleatório, nao mexe no contador.
+                if (tipo != "pesagem") {
+                    Lote.usado(this, codigoLote)
+                    b.etCodigo.setText(Lote.proximo(this))
+                }
             } else {
                 toast("Falha ao enviar. O lote continua salvo, tente de novo.")
             }

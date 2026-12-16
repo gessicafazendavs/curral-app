@@ -13,6 +13,9 @@ object Lote {
         return n.toString().padStart(2, '0')
     }
 
+    /** Código aleatório (4 dígitos) pra pesagem de rotina. */
+    fun aleatorio(): String = (1000..9999).random().toString()
+
     /** Marca o código como usado: o próximo passa a ser (usado + 1). */
     fun usado(ctx: Context, codigo: String) {
         val n = codigo.filter { it.isDigit() }.toIntOrNull()
