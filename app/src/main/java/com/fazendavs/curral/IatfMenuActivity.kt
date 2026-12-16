@@ -30,7 +30,9 @@ class IatfMenuActivity : AppCompatActivity() {
         b.btnImplante.setOnClickListener { aplicacao("IATF — IMPLANTE", "iatf_implante") }
         b.btnHormonio.setOnClickListener { aplicacao("IATF — HORMÔNIO", "iatf_hormonio") }
         b.btnInseminacao.setOnClickListener { aplicacao("IATF — INSEMINAÇÃO", "iatf_inseminacao") }
-        b.btnVerAvisos.setOnClickListener { abrirAvisos() }
+        b.btnVerAvisos.setOnClickListener {
+            startActivity(Intent(this, RelatorioIatfActivity::class.java))
+        }
         b.btnVoltar.setOnClickListener { finish() }
     }
 
@@ -54,8 +56,7 @@ class IatfMenuActivity : AppCompatActivity() {
     }
 
     private fun atualizarBotao() {
-        val n = ativos().size
-        b.btnVerAvisos.text = if (n > 0) "VER AVISOS IATF ($n)" else "VER AVISOS IATF"
+        b.btnVerAvisos.text = "RELATÓRIO IATF"
     }
 
     private fun abrirAvisos() {
