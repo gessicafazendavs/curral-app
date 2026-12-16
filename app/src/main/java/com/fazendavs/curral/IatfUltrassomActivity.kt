@@ -74,6 +74,8 @@ class IatfUltrassomActivity : AppCompatActivity() {
         b.btnConfig.setOnClickListener { abrirConfig() }
         b.btnData.setOnClickListener { escolherData() }
         b.btnSalvar.setOnClickListener { salvar() }
+        b.btnChipManual.setOnClickListener { chipManual() }
+        b.etChipManual.setOnEditorActionListener { _, _, _ -> chipManual(); true }
 
         atualizarData()
         atualizarTotais()
@@ -148,6 +150,14 @@ class IatfUltrassomActivity : AppCompatActivity() {
         if (digitos == ultimoChip && agora - ultimoChipMs < 2000) return
         ultimoChip = digitos; ultimoChipMs = agora
         runOnUiThread { perguntarResultado(digitos) }
+    }
+
+    // Chip digitado na mao: mesmo fluxo do bastao (pergunta prenha/vazia e confere historico).
+    private fun chipManual() {
+        val chip = b.etChipManual.text.toString().filter { it.isDigit() }
+        if (chip.isBlank()) { toast("DIGITE O CHIP"); return }
+        b.etChipManual.setText("")
+        perguntarResultado(chip)
     }
 
     private fun perguntarResultado(chip: String) {
