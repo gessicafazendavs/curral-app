@@ -13,8 +13,13 @@ import android.media.ToneGenerator
 import android.os.Build
 import android.os.Bundle
 import android.text.InputType
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.view.Gravity
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
@@ -311,19 +316,49 @@ class IatfUltrassomActivity : AppCompatActivity() {
         val pp = if (total > 0) prenhas * 100.0 / total else 0.0
         val pv = if (total > 0) vazias * 100.0 / total else 0.0
         val parto = IatfStore.janelaParto(this, lote)
-        val partoTxt = if (parto != null)
-            "\n\nESTE LOTE VAI PARIR DE ${parto.first} A ${parto.second}\nLEVAR PRO PASTO ${parto.second.split("/").getOrNull(1) ?: ""}\n(as prenhas)"
-        else
-            "\n\n(parto: sem data de inseminação deste lote neste aparelho)"
+        val dp = resources.displayMetrics.density
+        fun px(v: Int) = (v * dp).toInt()
+
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(px(24), px(20), px(24), px(8))
+        }
+        root.addView(TextView(this).apply {
+            textSize = 16f
+            text = "LOTE: $lote\nTOTAL DE ANIMAIS: $total\n\n" +
+                "PRENHAS: $prenhas  (${pct(pp)})\nVAZIAS: $vazias  (${pct(pv)})"
+        })
+        if (parto != null) {
+            val pasto = parto.second.split("/").getOrNull(1) ?: ""
+            root.addView(TextView(this).apply {
+                textSize = 15f; setPadding(0, px(16), 0, 0)
+                text = "ESTE LOTE VAI PARIR DE\n${parto.first} A ${parto.second}"
+            })
+            root.addView(TextView(this).apply {
+                textSize = 14f; setTextColor(Color.parseColor("#555555")); setPadding(0, px(12), 0, px(8))
+                text = "LEVAR PRO PASTO (as prenhas):"
+            })
+            root.addView(TextView(this).apply {
+                text = "VS $pasto"; textSize = 28f; setTypeface(typeface, Typeface.BOLD)
+                setTextColor(Color.WHITE); gravity = Gravity.CENTER
+                setPadding(px(22), px(12), px(22), px(12))
+                background = GradientDrawable().apply {
+                    setColor(Color.parseColor("#2E7D32")); cornerRadius = px(10).toFloat()
+                    setStroke(px(3), Color.parseColor("#0A3D23"))
+                }
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
+                )
+            })
+        } else {
+            root.addView(TextView(this).apply {
+                textSize = 14f; setPadding(0, px(16), 0, 0)
+                text = "(parto: sem data de inseminação deste lote neste aparelho)"
+            })
+        }
         AlertDialog.Builder(this)
             .setTitle("ULTRASSOM ENVIADO!")
-            .setMessage(
-                "LOTE: $lote\n" +
-                "TOTAL DE ANIMAIS: $total\n\n" +
-                "PRENHAS: $prenhas  (${pct(pp)})\n" +
-                "VAZIAS: $vazias  (${pct(pv)})" +
-                partoTxt
-            )
+            .setView(root)
             .setPositiveButton("OK") { _, _ ->
                 animais.clear(); adapter.notifyDataSetChanged(); atualizarTotais()
                 b.etLote.setText("")
