@@ -26,6 +26,7 @@ class MainActivity : AppCompatActivity() {
         b.btnConfinamento.setOnClickListener { emBreve("CONFINAMENTO") }
         b.btnIatf.setOnClickListener { startActivity(Intent(this, IatfMenuActivity::class.java)) }
         b.btnContagem.setOnClickListener { pesagem("CONTAGEM GERAL (INDEA)", "contagem") }
+        b.btnContagemSimples.setOnClickListener { pesagem("CONTAGEM SIMPLES", "contagemsimples") }
         b.btnAtualizar.setOnClickListener {
             Updater.forcar(this)
             Chips.atualizar(this)
