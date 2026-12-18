@@ -33,6 +33,9 @@ class IatfMenuActivity : AppCompatActivity() {
         b.btnVerAvisos.setOnClickListener {
             startActivity(Intent(this, RelatorioIatfActivity::class.java))
         }
+        b.btnPrenhas.setOnClickListener {
+            startActivity(Intent(this, PrenhasActivity::class.java))
+        }
         b.btnVoltar.setOnClickListener { finish() }
     }
 
