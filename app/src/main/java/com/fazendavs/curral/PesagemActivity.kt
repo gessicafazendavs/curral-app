@@ -153,8 +153,9 @@ class PesagemActivity : AppCompatActivity() {
         b.btnOk.setOnClickListener { confirmarChip() }
         b.tvChipPendente.setOnClickListener { confirmarChip() }   // v9.31: tocar na faixa do CHIP LIDO grava, igual ao OK
         b.btnChipDescartar.setOnClickListener { perguntarDescartarChip() }
-        // SAIDA (v9.31): o OK e o botao que se aperta toda hora, fica bem grande; o ENVIAR LOTE (so no fim) fica pequeno
-        if (tipo == "saida") {
+        // v9.31 (SAIDA) e v9.32 (ENTRADA e as duas CONTAGENS): o OK e o botao que se aperta toda hora, fica bem grande;
+        // o ENVIAR LOTE (so no fim) fica pequeno. A PESAGEM DE ROTINA nao tem OK e o NASCIMENTO e outra tela: nao mudam.
+        if (tipo == "saida" || tipo == "entrada" || tipo == "contagem" || tipo == "contagemsimples") {
             val dpOk = resources.displayMetrics.density
             (b.btnOk.layoutParams as LinearLayout.LayoutParams).apply {
                 width = 0; weight = 1f; height = (110 * dpOk).toInt(); marginEnd = (10 * dpOk).toInt()
@@ -1018,10 +1019,10 @@ class PesagemActivity : AppCompatActivity() {
         }
         val media = if (n > 0) total / n else 0.0
         b.tvPesoResumo.text = "PESO TOTAL: ${fmtKg(total)} kg   •   MÉDIO: ${fmtKg(media)} kg"
-        // SAIDA (v9.31): total e media tambem em arroba (peso dividido por 30)
-        if (tipo == "saida") {
+        // Total e media tambem em arroba (peso dividido por 30): SAIDA (v9.31), ENTRADA e CONTAGEM GERAL (v9.32)
+        if (tipo == "saida" || tipo == "entrada" || tipo == "contagem") {
             b.tvArrobaResumo.visibility = android.view.View.VISIBLE
-            b.tvArrobaResumo.text = "TOTAL: ${fmtArroba(total / kgPorArroba)} @   •   MÉDIA: ${fmtArroba(media / kgPorArroba)} @ POR ANIMAL   (PESO ÷ ${fmtKg(kgPorArroba)})"
+            b.tvArrobaResumo.text = "TOTAL: ${fmtArroba(total / kgPorArroba)} @   •   MÉDIA: ${fmtArroba(media / kgPorArroba)} @ POR ANIMAL"
         }
     }
 
