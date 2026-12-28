@@ -84,6 +84,14 @@ class PesagemActivity : AppCompatActivity() {
     private var paradoRefKg = 0.0
     private var avisouClienteCarga = -1
     private val autoParadoMs = 2000L
+    // v9.35 (GRAVAR SOZINHO): o chip e o peso parado esperam um pelo outro. Grava quando tem os dois, venha qual vier primeiro.
+    private var autoPesoKg = 0.0            // peso PARADO 2 segundos do animal que esta na balanca (o maior deles; 0 = ainda nao parou)
+    private var cargaDesdeMs = 0L           // quando este animal subiu na balanca
+    private var vaziaDesdeMs = 0L           // desde quando a balanca marca abaixo do minimo (0 = tem peso)
+    private val vaziaFirmeMs = 800L         // o animal so "saiu" depois disso seguido abaixo do minimo (um tranco nao e saida)
+    private var linhaAutoSemChip: Animal? = null   // linha SEM CHIP que o GRAVAR SOZINHO gravou pro animal que esta na balanca
+    private var linhaAutoCarga = -1
+    private var textoEspera = "?"           // o que a faixa amarela esta mostrando agora
 
     // Balancas ACR1500/Heavy Duty nao mandam o peso sozinhas: respondem ao comando ";peso".
     // Enquanto conectada, o app pergunta o peso a cada 400ms.
@@ -102,6 +110,16 @@ class PesagemActivity : AppCompatActivity() {
     private var ultimoChipMs = 0L
 
     private val chipsCadastrados = HashSet<String>()
+
+    // v9.35: quando o lote que ficou guardado no aparelho acaba de ser entregue, a tela avisa
+    private var esperandoFila = false
+    private val ouvinteFila: () -> Unit = {
+        if (esperandoFila && !isFinishing && !isDestroyed && Fila.quantos(this) == 0) {
+            esperandoFila = false
+            b.tvStatus.text = "ENVIADO E SALVO ✓ (O LOTE GUARDADO JÁ FOI)"
+            toast("O LOTE GUARDADO FOI ENVIADO ✓")
+        }
+    }
 
     private val cal = Calendar.getInstance()
     private var tipo = "pesagem"
@@ -365,7 +383,10 @@ class PesagemActivity : AppCompatActivity() {
 
     private fun onBalancaStatus(conectado: Boolean, msg: String) {
         balancaConectado = conectado
-        if (!conectado) { animalNaBalanca = null; pesoEstavelKg = 0.0; provisorio = null; balancaVazia = true; paradoDesdeMs = 0L }
+        if (!conectado) {
+            animalNaBalanca = null; pesoEstavelKg = 0.0; provisorio = null; balancaVazia = true; paradoDesdeMs = 0L
+            autoPesoKg = 0.0; vaziaDesdeMs = 0L; linhaAutoSemChip = null
+        }
         dlgSemChip?.let {
             if (it.isShowing) {
                 it.setMessage(textoSemChip())
@@ -374,6 +395,7 @@ class PesagemActivity : AppCompatActivity() {
         }
         b.tvPesoBalanca.text = if (conectado) "BALANÇA: 0 kg (aguardando)" else "BALANÇA: $msg"
         corBotao(b.btnBalanca, conectado)
+        if (tipo == "saida") mostrarChipPendente()
     }
 
     private fun onBalancaLinha(linha: String) {
@@ -585,6 +607,14 @@ class PesagemActivity : AppCompatActivity() {
         }
         // SAIDA: o animal que esta na balanca acabou de ser pesado SEM CHIP e agora o chip foi lido.
         // Pergunta se e o mesmo animal, pra nao contar duas vezes.
+        // v9.35 GRAVAR SOZINHO (COM CHIP E SEM CHIP): o peso deste animal ja foi gravado sozinho como SEM CHIP e o chip
+        // dele chegou depois, com ele ainda na balanca: o chip entra nessa linha (os dois juntos), sem pergunta.
+        val la = linhaAutoSemChip
+        if (tipo == "saida" && modoAuto == 2 && la != null && linhaAutoCarga == cargaId && !balancaVazia &&
+            la.chip.isBlank() && animais.lastOrNull() === la) {
+            porChipNaLinha(chip, la)
+            return
+        }
         val sc = animalNaBalanca
         if (tipo == "saida" && sc != null && sc.chip.isBlank() && animais.lastOrNull() === sc && mesmoAnimalNaBalanca()) {
             perguntarMesmoAnimal(chip, sc)
@@ -760,9 +790,13 @@ class PesagemActivity : AppCompatActivity() {
     /** A cada leitura da balanca: guarda o ultimo peso parado do animal, acerta a linha provisoria e a pergunta aberta. */
     private fun acompanharSemChip(p: Double, estavel: Boolean) {
         val vazia = p < pesoMinSemChip
-        if (!vazia && balancaVazia) cargaId++           // subiu um animal na balanca
-        val acabouCarga = vazia && !balancaVazia         // o animal acabou de sair
-        balancaVazia = vazia
+        val agoraMs = System.currentTimeMillis()
+        if (vazia) { if (vaziaDesdeMs == 0L) vaziaDesdeMs = agoraMs } else vaziaDesdeMs = 0L
+        // v9.35: o animal so "saiu" depois de 0,8 s seguidos abaixo do minimo; um tranco na balanca nao e saida
+        val vaziaFirme = vazia && (balancaVazia || agoraMs - vaziaDesdeMs >= vaziaFirmeMs)
+        if (!vazia && balancaVazia) { cargaId++; cargaDesdeMs = agoraMs; autoPesoKg = 0.0 }   // subiu um animal na balanca
+        val acabouCarga = vaziaFirme && !balancaVazia    // o animal acabou de sair
+        if (vaziaFirme) balancaVazia = true else if (!vazia) balancaVazia = false
         // Ultimo peso PARADO do animal que esta na balanca (zera se a balanca esvaziar ou o peso mudar muito)
         if (vazia) pesoEstavelKg = 0.0
         else if (estavel) pesoEstavelKg = p
@@ -791,6 +825,7 @@ class PesagemActivity : AppCompatActivity() {
                 if (paradoDesdeMs == 0L || kotlin.math.abs(p - paradoRefKg) > 2.0 || agoraP - paradoUltimoMs > 1500) {
                     paradoDesdeMs = agoraP; paradoRefKg = p   // comecou a parar agora (ou o peso mudou, ou ficou sem leitura)
                 } else if (agoraP - paradoDesdeMs >= autoParadoMs) {
+                    if (p > autoPesoKg) autoPesoKg = p   // v9.35: o peso parado deste animal fica guardado, esperando o chip
                     gravarSozinho()
                 }
                 paradoUltimoMs = agoraP
@@ -799,10 +834,30 @@ class PesagemActivity : AppCompatActivity() {
             }
         }
 
-        // Chip em cima esperando o OK: se o animal saiu da balanca sem OK, o chip nao vale pro proximo animal
-        if (chipPendente.isNotBlank() && acabouCarga && chipPendenteCarga <= cargaId) {
-            descartarChipPendente("⚠\nANIMAL SAIU SEM OK\nCHIP NÃO GRAVADO")
+        if (acabouCarga) {
+            val autoLigado = tipo == "saida" && modoAuto != 0
+            if (chipPendente.isNotBlank() && chipPendenteCarga <= cargaId) {
+                if (autoLigado) {
+                    // v9.35 GRAVAR SOZINHO: o chip NAO e apagado quando o animal sai sem gravar (ele pode ter so recuado).
+                    // Continua em cima esperando o peso e vale pro animal que subir; o X da faixa descarta.
+                    chipPendenteCarga = cargaId + 1
+                    if (agoraMs - cargaDesdeMs >= 4000) {
+                        Aviso.alerta(this, "⚠\nSAIU SEM GRAVAR\nO PESO NÃO PAROU\nO CHIP CONTINUA EM CIMA")
+                        beep()
+                    }
+                } else {
+                    // No OK (GRAVAR SOZINHO desligado): o animal saiu da balanca sem OK, o chip nao vale pro proximo animal
+                    descartarChipPendente("⚠\nANIMAL SAIU SEM OK\nCHIP NÃO GRAVADO")
+                }
+            } else if (autoLigado && modoAuto == 1 && chipPendente.isBlank() && cargaGravada != cargaId && autoPesoKg >= pesoMinSemChip) {
+                // SO COM CHIP: o peso parou, o chip nao veio e o animal saiu
+                Aviso.alerta(this, "⚠\nSAIU SEM GRAVAR\n${fmtKg(autoPesoKg)} KG SEM CHIP")
+                beep()
+            }
+            autoPesoKg = 0.0
+            linhaAutoSemChip = null
         }
+        if (tipo == "saida") mostrarChipPendente()
 
         // Pergunta PESAR SEM CHIP aberta: o peso mostrado e o peso que vai ser gravado
         val d = dlgSemChip
@@ -909,6 +964,7 @@ class PesagemActivity : AppCompatActivity() {
         animais[idx] = comChip
         if (animalNaBalanca === sc) animalNaBalanca = comChip
         if (provisorio === sc) provisorio = comChip
+        if (linhaAutoSemChip === sc) linhaAutoSemChip = null
         adapter.notifyItemChanged(idx)
         beep()
         toast("CHIP COLOCADO NA LINHA ✓")
@@ -924,8 +980,22 @@ class PesagemActivity : AppCompatActivity() {
     }
 
     private fun mostrarChipPendente() {
-        if (chipPendente.isBlank()) { b.rowChipPendente.visibility = android.view.View.GONE; return }
-        b.tvChipPendente.text = "CHIP LIDO: $chipPendente\nTOQUE AQUI OU NO OK PARA GRAVAR"
+        // v9.35: com o GRAVAR SOZINHO ligado a faixa diz o que ja tem (chip ou peso parado) e o que esta esperando
+        val auto = tipo == "saida" && modoAuto != 0 && balancaConectado
+        val texto = when {
+            chipPendente.isNotBlank() && auto ->
+                "CHIP LIDO: $chipPendente\n" +
+                    (if (balancaVazia || chipPendenteCarga > cargaId) "ESPERANDO O ANIMAL NA BALANÇA" else "ESPERANDO O PESO PARAR (OU TOQUE AQUI)")
+            chipPendente.isNotBlank() -> "CHIP LIDO: $chipPendente\nTOQUE AQUI OU NO OK PARA GRAVAR"
+            auto && modoAuto == 1 && !balancaVazia && cargaGravada != cargaId && autoPesoKg >= pesoMinSemChip ->
+                "PESO PARADO: ${fmtKg(autoPesoKg)} KG • ESPERANDO O CHIP\n(TOQUE AQUI PARA GRAVAR SEM CHIP)"
+            else -> ""
+        }
+        if (texto == textoEspera) return
+        textoEspera = texto
+        if (texto.isEmpty()) { b.rowChipPendente.visibility = android.view.View.GONE; return }
+        b.tvChipPendente.text = texto
+        b.btnChipDescartar.visibility = if (chipPendente.isNotBlank()) android.view.View.VISIBLE else android.view.View.GONE
         b.rowChipPendente.visibility = android.view.View.VISIBLE
     }
 
@@ -935,9 +1005,12 @@ class PesagemActivity : AppCompatActivity() {
         dlgSemChip?.dismiss()   // o chip chegou: fecha a pergunta PESAR SEM CHIP, se estiver aberta
         chipPendente = chip
         // Animal ainda nao gravado em cima da balanca: o chip e dele. Senao (balanca vazia ou o anterior ja gravado): e do proximo
-        chipPendenteCarga = if (pesoNaBalancaAgora() && cargaGravada != cargaId) cargaId else cargaId + 1
+        val emCima = balancaConectado && !balancaVazia && System.currentTimeMillis() - pesoBalancaMs < 4000
+        chipPendenteCarga = if (emCima && cargaGravada != cargaId) cargaId else cargaId + 1
         mostrarChipPendente()
         beep()
+        // v9.35 GRAVAR SOZINHO: se o peso deste animal ja ficou parado, agora tem os dois: grava na hora
+        if (modoAuto != 0) gravarSozinho()
     }
 
     private fun descartarChipPendente(aviso: String?) {
@@ -958,7 +1031,7 @@ class PesagemActivity : AppCompatActivity() {
     }
 
     /** OK com chip em cima: grava a linha com o chip e o peso que esta na balanca agora. */
-    private fun gravarChipPendente(forcar: Boolean) {
+    private fun gravarChipPendente(forcar: Boolean, pesoAuto: Double = 0.0) {
         val chip = chipPendente
         if (chip.isBlank()) return
         if (animais.any { it.chip == chip }) { descartarChipPendente(null); toast("Chip já no lote"); return }
@@ -975,7 +1048,10 @@ class PesagemActivity : AppCompatActivity() {
         }
         var p = 0.0
         var parado = false
-        if (balancaConectado) {
+        if (pesoAuto > 0) {
+            p = pesoAuto      // GRAVAR SOZINHO: o peso parado deste animal, que estava guardado esperando o chip
+            parado = true
+        } else if (balancaConectado) {
             if (!pesoNaBalancaAgora()) {
                 Aviso.alerta(this, "⚠\nSEM PESO NA BALANÇA\nNADA FOI GRAVADO")
                 beep()
@@ -1033,20 +1109,31 @@ class PesagemActivity : AppCompatActivity() {
                 paradoDesdeMs = 0L
                 prefs.edit().putInt("saidaAuto", i).apply()
                 mostrarModoAuto()
+                mostrarChipPendente()
                 d.dismiss()
             }
             .setNegativeButton("FECHAR", null)
             .show()
     }
 
-    /** O peso esta parado ha 2 segundos: grava sem OK (o chip que esta em cima; ou sem chip, se a opcao deixar). */
+    /**
+     * GRAVAR SOZINHO (v9.35): grava sem OK quando tem os dois juntos, o peso PARADO 2 segundos deste animal e o chip dele,
+     * venha qual vier primeiro (chamado quando o peso para e quando o chip chega). Na opcao COM CHIP E SEM CHIP o peso
+     * parado sem chip grava como SEM CHIP, e o chip que chegar com o animal ainda na balanca entra nessa linha.
+     */
     private fun gravarSozinho() {
+        if (tipo != "saida" || modoAuto == 0) return
         if (cargaGravada == cargaId || mesmoAnimalNaBalanca()) return   // este animal ja foi gravado
+        if (balancaVazia) return                                          // nao tem animal na balanca
         if (dlgSemChip?.isShowing == true || dlgMesmoAnimal?.isShowing == true) return   // pergunta aberta: espera a resposta
         val ult = animais.lastOrNull()
         if (ult != null && semPesoValido(ult)) return   // linha anterior esperando o peso
-        val temChip = chipPendente.isNotBlank()
-        if (!temChip && modoAuto != 2) return   // sem chip so grava sozinho na opcao COM CHIP E SEM CHIP
+        val p = autoPesoKg
+        if (p < pesoMinSemChip) return                  // o peso deste animal ainda nao ficou parado 2 segundos
+        // O peso guardado tem que ser do animal inteiro: se a balanca agora marca bem MAIS, ele ainda estava subindo
+        if (pesoBalanca > p && pesoLonge(pesoBalanca, p)) return
+        val temChip = chipPendente.isNotBlank() && chipPendenteCarga <= cargaId
+        if (!temChip && modoAuto != 2) return           // SO COM CHIP: o peso parado fica guardado esperando o chip
         if (compradorSel.isBlank()) {
             if (avisouClienteCarga != cargaId) {
                 avisouClienteCarga = cargaId
@@ -1056,12 +1143,14 @@ class PesagemActivity : AppCompatActivity() {
             return
         }
         if (temChip) {
-            gravarChipPendente(true)
+            gravarChipPendente(true, p)
         } else {
-            perguntaPesoKg = pesoBalanca
+            perguntaPesoKg = p
             perguntaPesoEstavel = true
             perguntaCongelada = false
+            val antes = animais.size
             gravarSemChip()
+            if (animais.size == antes + 1) { linhaAutoSemChip = animais.last(); linhaAutoCarga = cargaId }
         }
     }
 
@@ -1249,10 +1338,12 @@ class PesagemActivity : AppCompatActivity() {
                     toast("Não consegui guardar o lote. A lista continua na tela, tente de novo.")
                 }
                 Sync.Envio.ENVIADO -> {
+                    esperandoFila = false
                     b.tvStatus.text = "ENVIADO E SALVO"
                     avisoGrandeEnviado(qtd)
                 }
                 Sync.Envio.GUARDADO -> {
+                    esperandoFila = true   // a tela avisa quando ele for entregue
                     b.tvStatus.text = "GUARDADO NO TABLET. VAI ENVIAR SOZINHO QUANDO TIVER INTERNET"
                     avisoGrandeGuardado(qtd)
                 }
@@ -1335,7 +1426,7 @@ class PesagemActivity : AppCompatActivity() {
     // v9.34: sem internet o lote fica guardado no aparelho e vai sozinho depois
     private fun avisoGrandeGuardado(qtd: Int) {
         val tv = android.widget.TextView(this).apply {
-            text = "✔\nGUARDADO NO TABLET\n$qtd ANIMAIS\n\nSEM INTERNET AGORA.\nVAI ENVIAR SOZINHO\nQUANDO TIVER INTERNET"
+            text = "✔\nGUARDADO NO TABLET\n$qtd ANIMAIS\n\nVAI ENVIAR SOZINHO\nQUANDO TIVER INTERNET"
             textSize = 28f
             setTypeface(typeface, android.graphics.Typeface.BOLD)
             setTextColor(android.graphics.Color.WHITE)
@@ -1358,10 +1449,12 @@ class PesagemActivity : AppCompatActivity() {
         val cache = prefs.getString("chipsCache", "") ?: ""
         chipsCadastrados.clear()
         if (cache.isNotBlank()) chipsCadastrados.addAll(cache.split(",").filter { it.isNotBlank() })
+        Fila.ouvir(ouvinteFila)
     }
 
     override fun onDestroy() {
         super.onDestroy()
+        Fila.parar(ouvinteFila)
         pollHandler.removeCallbacks(pedirPeso)
         dlgSemChip?.dismiss()
         dlgMesmoAnimal?.dismiss()

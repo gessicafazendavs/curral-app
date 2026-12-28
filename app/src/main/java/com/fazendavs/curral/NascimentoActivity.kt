@@ -318,17 +318,22 @@ class NascimentoActivity : AppCompatActivity() {
         val filhos = nascimentos.map { it.chipFilho }
 
         b.btnSalvar.isEnabled = false
-        b.tvStatus.text = "ENVIANDO LOTE..."
-        Sync.enviarOuGuardar(this, body) { r ->
+        b.tvStatus.text = "GUARDANDO O LOTE..."
+        var qtd = 0
+        Sync.enviarOuGuardar(this, body, aoGuardar = {
+            // v9.35: assim que o lote esta guardado no aparelho ele ja vale aqui, mesmo se sair da tela antes da resposta.
+            // Os filhos viram cadastrados JA no aparelho (nao podem virar nascimento/entrada de novo)
+            Chips.adicionarLocal(this, filhos)
+            chipsCadastrados.addAll(filhos)
+            qtd = nascimentos.size
+            nascimentos.clear(); adapter.notifyDataSetChanged(); atualizarContador()
+            Lote.usado(this, codigoLote)
+            b.etCodigo.setText(Lote.proximo(this))
+            b.tvStatus.text = "LOTE GUARDADO. ENVIANDO..."
+        }) { r ->
             if (isFinishing || isDestroyed) return@enviarOuGuardar
             b.btnSalvar.isEnabled = true
             if (r != Sync.Envio.ERRO) {
-                // Os filhos viram cadastrados JA no aparelho (nao podem virar nascimento/entrada de novo)
-                Chips.adicionarLocal(this, filhos)
-                chipsCadastrados.addAll(filhos)
-                val qtd = nascimentos.size
-                nascimentos.clear(); adapter.notifyDataSetChanged(); atualizarContador()
-                Lote.usado(this, codigoLote)
                 if (r == Sync.Envio.ENVIADO) {
                     b.tvStatus.text = "ENVIADO E SALVO"
                     Aviso.grande(this, "✔\nENVIADO E SALVO\n$qtd NASCIMENTOS")
@@ -338,7 +343,8 @@ class NascimentoActivity : AppCompatActivity() {
                     Aviso.grande(this, "✔\nGUARDADO NO TABLET\n$qtd NASCIMENTOS\nVAI ENVIAR SOZINHO\nQUANDO TIVER INTERNET")
                 }
                 beep()
-                b.root.postDelayed({ if (!isFinishing) finish() }, if (r == Sync.Envio.ENVIADO) 1900L else 3200L)  // fecha a tela
+                // fecha a tela (so se nao comecaram outro lote enquanto esperava a resposta)
+                b.root.postDelayed({ if (!isFinishing && nascimentos.isEmpty()) finish() }, if (r == Sync.Envio.ENVIADO) 1900L else 3200L)
             } else {
                 b.tvStatus.text = "NÃO CONSEGUI GUARDAR"
                 toast("Não consegui guardar o lote. Ele continua na tela, tente de novo.")

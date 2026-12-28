@@ -56,6 +56,9 @@ object Chips {
         val gadoUrl = (prefs.getString("chipsUrl", "") ?: "").ifBlank { PADRAO }
         Thread {
             val novos = HashSet<String>()
+            // Lotes guardados no aparelho AGORA, antes de perguntar pro servidor: se um deles for entregue enquanto
+            // esta lista e baixada, a resposta do servidor ainda nao conta com ele (v9.35)
+            val guardadosAntes = try { Fila.pendentes(ctx) } catch (_: Exception) { emptyList() }
             // 1) Chips do sistema Gado (fazenda-vs) — sem token
             if (gadoUrl.isNotBlank()) {
                 try {
@@ -87,6 +90,7 @@ object Chips {
             try { novos.removeAll(Sync.chipsSaidaSync(ctx)) } catch (_: Exception) { }
 
             // Lotes ainda guardados no aparelho (sem internet): a saida deles ja tira o chip, a entrada ja poe
+            Fila.aplicarNosChips(ctx, novos, guardadosAntes)
             Fila.aplicarNosChips(ctx, novos)
 
             if (novos.isNotEmpty()) {

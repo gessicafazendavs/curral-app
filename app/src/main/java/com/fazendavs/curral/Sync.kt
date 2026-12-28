@@ -51,7 +51,16 @@ object Sync {
             }
             conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
             val code = conn.responseCode
-            if (code in 200..299) Resposta(true, "") else Resposta(false, "O SERVIDOR RECUSOU ($code)")
+            if (code !in 200..299) {
+                Resposta(false, "O SERVIDOR RECUSOU ($code)")
+            } else {
+                // v9.35: so conta como entregue quando o servidor responde que gravou ({"ok":true}). Qualquer outra
+                // resposta (pagina de login de um wi-fi, resposta cortada no meio) deixa o lote guardado pra tentar de novo;
+                // o servidor reconhece o numero do lote e nao grava duas vezes.
+                val txt = try { conn.inputStream.bufferedReader().use { it.readText() } } catch (_: Exception) { "" }
+                val gravou = try { JSONObject(txt).optBoolean("ok", false) } catch (_: Exception) { false }
+                if (gravou) Resposta(true, "") else Resposta(false, "O SERVIDOR NÃO CONFIRMOU")
+            }
         } catch (e: Exception) {
             Resposta(false, "SEM INTERNET")
         } finally {
@@ -77,7 +86,12 @@ object Sync {
         Fila.iniciar(app)
         val respondeu = java.util.concurrent.atomic.AtomicBoolean(false)
         // Nao segura a tela: se em 8 segundos o servidor nao confirmou, o lote ja esta guardado e continua tentando sozinho
-        h.postDelayed({ if (respondeu.compareAndSet(false, true)) cb(Envio.GUARDADO) }, 8000)
+        h.postDelayed({
+            if (respondeu.compareAndSet(false, true)) {
+                val foi = try { !Fila.tem(app, id) } catch (_: Exception) { false }
+                cb(if (foi) Envio.ENVIADO else Envio.GUARDADO)
+            }
+        }, 8000)
         Thread {
             try { Fila.enviarPendentesAgora(app, true) } catch (_: Exception) {}
             val foi = try { !Fila.tem(app, id) } catch (_: Exception) { false }

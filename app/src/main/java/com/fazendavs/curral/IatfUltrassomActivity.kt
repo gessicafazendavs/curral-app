@@ -299,15 +299,17 @@ class IatfUltrassomActivity : AppCompatActivity() {
         body.put("animais", arr)
 
         b.btnSalvar.isEnabled = false
-        b.tvStatus.text = "ENVIANDO ULTRASSOM..."
-        Sync.enviarOuGuardar(this, body) { r ->
+        b.tvStatus.text = "GUARDANDO ULTRASSOM..."
+        Sync.enviarOuGuardar(this, body, aoGuardar = {
+            // v9.35: guardado no aparelho = ja vale aqui, mesmo se sair da tela antes da resposta
+            IatfStore.registrar(this, lote, "iatf_ultrassom", dataYmd)  // cache local
+            b.tvStatus.text = "GUARDADO. ENVIANDO..."
+        }) { r ->
             if (isFinishing || isDestroyed) return@enviarOuGuardar
             b.btnSalvar.isEnabled = true
             if (r != Sync.Envio.ERRO) {
-                IatfStore.registrar(this, lote, "iatf_ultrassom", dataYmd)  // cache local
-                // v9.34: sem internet fica guardado no aparelho e vai sozinho depois
-                if (r == Sync.Envio.GUARDADO) toast("GUARDADO NO TABLET. VAI ENVIAR SOZINHO QUANDO TIVER INTERNET.")
-                mostrarResumoEFinalizar(lote, total, prenhas, vazias)
+                // sem internet fica guardado no aparelho e vai sozinho depois
+                mostrarResumoEFinalizar(lote, total, prenhas, vazias, r == Sync.Envio.ENVIADO)
             } else {
                 b.tvStatus.text = "NÃO CONSEGUI GUARDAR"
                 toast("NÃO CONSEGUI GUARDAR. A LISTA CONTINUA NA TELA, TENTE DE NOVO.")
@@ -315,7 +317,7 @@ class IatfUltrassomActivity : AppCompatActivity() {
         }
     }
 
-    private fun mostrarResumoEFinalizar(lote: String, total: Int, prenhas: Int, vazias: Int) {
+    private fun mostrarResumoEFinalizar(lote: String, total: Int, prenhas: Int, vazias: Int, enviado: Boolean) {
         val pp = if (total > 0) prenhas * 100.0 / total else 0.0
         val pv = if (total > 0) vazias * 100.0 / total else 0.0
         val parto = IatfStore.janelaParto(this, lote)
@@ -359,13 +361,20 @@ class IatfUltrassomActivity : AppCompatActivity() {
                 text = "(parto: sem data de inseminação deste lote neste aparelho)"
             })
         }
+        if (!enviado) {
+            root.addView(TextView(this).apply {
+                textSize = 15f; setTypeface(typeface, Typeface.BOLD)
+                setTextColor(Color.parseColor("#EF6C00")); setPadding(0, px(14), 0, 0)
+                text = "VAI ENVIAR SOZINHO QUANDO TIVER INTERNET."
+            })
+        }
         AlertDialog.Builder(this)
-            .setTitle("ULTRASSOM ENVIADO!")
+            .setTitle(if (enviado) "ULTRASSOM ENVIADO!" else "ULTRASSOM GUARDADO NO TABLET")
             .setView(root)
             .setPositiveButton("OK") { _, _ ->
                 animais.clear(); adapter.notifyDataSetChanged(); atualizarTotais()
                 b.etLote.setText("")
-                b.tvStatus.text = "ENVIADO. PRONTO PRO PRÓXIMO LOTE."
+                b.tvStatus.text = if (enviado) "ENVIADO. PRONTO PRO PRÓXIMO LOTE." else "GUARDADO NO TABLET. PRONTO PRO PRÓXIMO LOTE."
             }
             .setCancelable(false)
             .show()

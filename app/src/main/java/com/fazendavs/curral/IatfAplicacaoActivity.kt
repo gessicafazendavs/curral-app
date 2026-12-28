@@ -307,17 +307,21 @@ class IatfAplicacaoActivity : AppCompatActivity() {
         body.put("animais", arr)
 
         b.btnSalvar.isEnabled = false
-        b.tvStatus.text = "ENVIANDO..."
-        Sync.enviarOuGuardar(this, body) { r ->
+        b.tvStatus.text = "GUARDANDO..."
+        Sync.enviarOuGuardar(this, body, aoGuardar = {
+            // v9.35: guardado no aparelho = ja vale aqui e a lista sai da tela na hora, mesmo se sair da tela antes da
+            // resposta (nao fica rascunho de um lote que ja esta guardado, pra nao mandar em dobro)
+            IatfStore.registrar(this, lote, tipo, dataYmd)  // cache local
+            horaInicioMs = 0L   // zera pro proximo lote
+            animais.clear(); adapter.notifyDataSetChanged(); atualizarTotais()
+            limparRascunho()
+            b.etLote.setText("")
+            b.tvStatus.text = "GUARDADO. ENVIANDO..."
+        }) { r ->
             if (isFinishing || isDestroyed) return@enviarOuGuardar
             b.btnSalvar.isEnabled = true
             if (r != Sync.Envio.ERRO) {
-                IatfStore.registrar(this, lote, tipo, dataYmd)  // cache local
                 val qtd = total
-                horaInicioMs = 0L   // zera pro proximo lote
-                animais.clear(); adapter.notifyDataSetChanged(); atualizarTotais()
-                limparRascunho()
-                b.etLote.setText("")
                 val faz = Sync.fazenda(this)
                 if (r == Sync.Envio.ENVIADO) {
                     b.tvStatus.text = "ENVIADO • FAZENDA: $faz"

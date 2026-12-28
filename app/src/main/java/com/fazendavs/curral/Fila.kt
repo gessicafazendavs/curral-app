@@ -56,9 +56,17 @@ object Fila {
         return try {
             val id = UUID.randomUUID().toString()
             corpo.put("envioId", id)
+            val antes = prefs(ctx).getString(KEY, "[]") ?: "[]"
             val arr = ler(ctx)
             arr.put(JSONObject().put("id", id).put("criado", System.currentTimeMillis()).put("corpo", corpo))
-            if (gravar(ctx, arr)) { avisar(); id } else ""
+            if (gravar(ctx, arr)) {
+                avisar(); id
+            } else {
+                // v9.35: nao conseguiu gravar no aparelho (sem espaco, por exemplo). Desfaz, pra esse lote nao ficar
+                // "meio guardado" e ir em dobro quando a pessoa mandar de novo: a lista dele continua na tela.
+                try { prefs(ctx).edit().putString(KEY, antes).apply() } catch (_: Exception) { }
+                ""
+            }
         } catch (_: Exception) {
             ""
         }
@@ -171,9 +179,9 @@ object Fila {
 
     // ---------- o que esta guardado ainda vale no aparelho ----------
     /** Lotes ainda guardados: a SAIDA tira os chips dela dos ativos; ENTRADA e NASCIMENTO poem os delas. */
-    fun aplicarNosChips(ctx: Context, set: MutableSet<String>) {
+    fun aplicarNosChips(ctx: Context, set: MutableSet<String>, itens: List<JSONObject>? = null) {
         try {
-            for (item in pendentes(ctx)) {
+            for (item in (itens ?: pendentes(ctx))) {
                 val c = item.optJSONObject("corpo") ?: continue
                 val tipo = c.optString("tipo")
                 if (tipo != "saida" && tipo != "entrada" && tipo != "nascimento") continue
@@ -212,7 +220,7 @@ object Fila {
             val n = c.optJSONArray("animais")?.length() ?: 0
             val d = c.optString("data").split("-").reversed().joinToString("/")
             val cod = c.optString("codigo").ifBlank { c.optString("lote") }
-            (nomes[tipo] ?: tipo.uppercase()) + (if (cod.isNotBlank()) " $cod" else "") + " • $d • $n ANIMAIS"
+            (nomes[tipo] ?: tipo.uppercase()) + (if (cod.isNotBlank()) " $cod" else "") + " • $d • " + (if (n == 1) "1 ANIMAL" else "$n ANIMAIS")
         }
     }
 }
