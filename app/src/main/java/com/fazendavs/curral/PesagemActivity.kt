@@ -58,6 +58,14 @@ class PesagemActivity : AppCompatActivity() {
     private var dlgSemChip: AlertDialog? = null
     private var dlgMesmoAnimal: AlertDialog? = null
     private val pesoMinSemChip = 10.0   // abaixo disso e balanca vazia (sujeira), nao e animal
+    // v9.28: o peso que a pergunta PESAR SEM CHIP mostra e o peso que ela grava (antes gravava so se a
+    // balanca estivesse parada no instante do toque, e a linha ficava vazia pra digitar).
+    private var pesoEstavelKg = 0.0          // ultimo peso PARADO do animal que esta na balanca (0 = ainda nao parou)
+    private var perguntaPesoKg = 0.0         // peso mostrado na pergunta = peso que vai ser gravado
+    private var perguntaPesoEstavel = false
+    private var perguntaCongelada = false    // o animal saiu da balanca com a pergunta aberta: vale o peso que estava
+    private var provisorio: Animal? = null   // linha gravada com a balanca se mexendo: acerta quando o peso parar
+    private var provisorioTexto = ""
 
     // Balancas ACR1500/Heavy Duty nao mandam o peso sozinhas: respondem ao comando ";peso".
     // Enquanto conectada, o app pergunta o peso a cada 400ms.
@@ -317,7 +325,7 @@ class PesagemActivity : AppCompatActivity() {
 
     private fun onBalancaStatus(conectado: Boolean, msg: String) {
         balancaConectado = conectado
-        if (!conectado) animalNaBalanca = null
+        if (!conectado) { animalNaBalanca = null; pesoEstavelKg = 0.0; provisorio = null }
         dlgSemChip?.let { if (it.isShowing) it.setMessage(textoSemChip()) }
         b.tvPesoBalanca.text = if (conectado) "BALANÇA: 0 kg (aguardando)" else "BALANÇA: $msg"
         corBotao(b.btnBalanca, conectado)
@@ -332,8 +340,8 @@ class PesagemActivity : AppCompatActivity() {
             pesoBalancaMs = System.currentTimeMillis()
             pesoBalancaEstavel = estavel
             // Balanca esvaziou: o proximo peso ja e de outro animal
-            if (animalNaBalanca != null && (p <= 0 || p < pesoUsadoKg * 0.5)) animalNaBalanca = null
-            dlgSemChip?.let { if (it.isShowing) it.setMessage(textoSemChip()) }
+            if (animalNaBalanca != null && (p < pesoMinSemChip || p < pesoUsadoKg * 0.5)) animalNaBalanca = null
+            acompanharSemChip(p, estavel)
             b.tvPesoBalanca.text = "BALANÇA: ${fmtKg(p)} kg" + if (!estavel && p > 0) " (instável)" else ""
             // So grava o peso no animal quando a balanca estabiliza (E) e o peso e maior que zero
             if (estavel && p > 0) {
@@ -696,15 +704,60 @@ class PesagemActivity : AppCompatActivity() {
         return true
     }
 
+    /** A cada leitura da balanca: guarda o ultimo peso parado do animal, acerta a linha provisoria e a pergunta aberta. */
+    private fun acompanharSemChip(p: Double, estavel: Boolean) {
+        val vazia = p < pesoMinSemChip
+        // Ultimo peso PARADO do animal que esta na balanca (zera se a balanca esvaziar ou o peso mudar muito)
+        if (vazia) pesoEstavelKg = 0.0
+        else if (estavel) pesoEstavelKg = p
+        else if (pesoEstavelKg > 0 && pesoLonge(p, pesoEstavelKg)) pesoEstavelKg = 0.0
+
+        // Linha SEM CHIP gravada com a balanca se mexendo: quando o peso parar (mesmo animal em cima), acerta o peso
+        val prov = provisorio
+        if (prov != null) {
+            val idx = animais.indexOfFirst { it === prov }
+            if (vazia || idx < 0 || prov.peso != provisorioTexto) provisorio = null
+            else if (estavel) {
+                provisorio = null
+                prov.peso = fmtKg(p)
+                marcarPesoUsado(prov, p)
+                adapter.notifyItemChanged(idx)
+                atualizarResumoPeso()
+            }
+        }
+
+        // Pergunta PESAR SEM CHIP aberta: o peso mostrado e o peso que vai ser gravado
+        val d = dlgSemChip
+        if (d != null && d.isShowing) {
+            if (!perguntaCongelada) {
+                if (vazia) { if (perguntaPesoKg > 0) perguntaCongelada = true }   // o animal saiu: vale o peso que estava
+                else if (estavel) { perguntaPesoKg = p; perguntaPesoEstavel = true }
+                else if (!perguntaPesoEstavel || pesoLonge(p, perguntaPesoKg)) { perguntaPesoKg = p; perguntaPesoEstavel = false }
+            }
+            d.setMessage(textoSemChip())
+        }
+    }
+
+    /** Diferenca grande demais pra ser o mesmo animal parado (mais de 10 kg e mais de 10%). */
+    private fun pesoLonge(a: Double, ref: Double) = kotlin.math.abs(a - ref) > maxOf(10.0, ref * 0.10)
+
     private fun textoSemChip(): String = when {
+        perguntaPesoKg > 0 && (perguntaPesoEstavel || perguntaCongelada) -> "PESO: ${fmtKg(perguntaPesoKg)} KG"
+        perguntaPesoKg > 0 -> "PESO: ${fmtKg(perguntaPesoKg)} KG\n\nA BALANÇA ESTÁ SE MEXENDO.\nSE PARAR, O PESO SE ACERTA SOZINHO."
         !balancaConectado -> "BALANÇA DESLIGADA.\n\nENTRA UMA LINHA SEM CHIP PARA DIGITAR O PESO."
-        !pesoNaBalancaAgora() -> "SEM PESO NA BALANÇA.\n\nO PESO ENTRA QUANDO O ANIMAL ESTIVER NA BALANÇA."
-        pesoBalancaEstavel -> "PESO NA BALANÇA: ${fmtKg(pesoBalanca)} KG"
-        else -> "PESO NA BALANÇA: ${fmtKg(pesoBalanca)} KG (INSTÁVEL)\n\nO PESO ENTRA QUANDO PARAR."
+        else -> "SEM PESO NA BALANÇA.\n\nENTRA UMA LINHA SEM CHIP PARA DIGITAR O PESO."
     }
 
     private fun perguntarSemChip() {
         if (dlgSemChip?.isShowing == true) return
+        // Peso que vai ser gravado: o peso PARADO deste animal; se ainda nao parou, o peso do momento
+        perguntaCongelada = false
+        when {
+            !pesoNaBalancaAgora() -> { perguntaPesoKg = 0.0; perguntaPesoEstavel = false }
+            pesoBalancaEstavel -> { perguntaPesoKg = pesoBalanca; perguntaPesoEstavel = true }
+            pesoEstavelKg >= pesoMinSemChip && !pesoLonge(pesoBalanca, pesoEstavelKg) -> { perguntaPesoKg = pesoEstavelKg; perguntaPesoEstavel = true }
+            else -> { perguntaPesoKg = pesoBalanca; perguntaPesoEstavel = false }
+        }
         val d = AlertDialog.Builder(this)
             .setTitle("PESAR SEM CHIP?")
             .setMessage(textoSemChip())
@@ -727,22 +780,19 @@ class PesagemActivity : AppCompatActivity() {
             return
         }
         val novo = Animal("")   // chip vazio = SEM CHIP
-        // So grava o peso se a balanca estiver parada (estavel); senao a linha espera o peso parar
-        val p = if (pesoNaBalancaAgora() && pesoBalancaEstavel) pesoBalanca else 0.0
+        val p = perguntaPesoKg  // o peso que a pergunta mostrou (0 = balanca desligada: digita na linha)
         if (p > 0) { novo.peso = fmtKg(p); novo.confirmado = true }
         animais.add(novo)
-        if (p > 0) marcarPesoUsado(novo, p)
+        if (p > 0 && !perguntaCongelada) {
+            marcarPesoUsado(novo, p)   // o animal ainda esta na balanca
+            // Peso pego com a balanca se mexendo: se parar com o mesmo animal em cima, o peso da linha se acerta
+            if (!perguntaPesoEstavel) { provisorio = novo; provisorioTexto = novo.peso }
+        }
         adapter.notifyItemInserted(animais.size - 1)
         b.rvAnimais.scrollToPosition(animais.size - 1)
         atualizarContador()
         beep()
-        toast(
-            when {
-                p > 0 -> "SEM CHIP SALVO ✓"
-                balancaConectado -> "SEM CHIP: O PESO ENTRA QUANDO PARAR"
-                else -> "SEM CHIP: DIGITE O PESO NA LINHA"
-            }
-        )
+        toast(if (p > 0) "SEM CHIP SALVO ✓" else "SEM CHIP: DIGITE O PESO NA LINHA")
     }
 
     // O animal foi pesado SEM CHIP e, ainda na balanca, o chip dele foi lido
@@ -771,6 +821,7 @@ class PesagemActivity : AppCompatActivity() {
         val comChip = sc.copy(chip = chip)
         animais[idx] = comChip
         if (animalNaBalanca === sc) animalNaBalanca = comChip
+        if (provisorio === sc) provisorio = comChip
         adapter.notifyItemChanged(idx)
         beep()
         toast("CHIP COLOCADO NA LINHA ✓")
