@@ -69,7 +69,13 @@ class PesagemActivity : AppCompatActivity() {
     // v9.30 (SAIDA): o chip lido NAO vai mais sozinho pra lista. Fica em cima (faixa amarela) esperando o OK;
     // o OK grava o chip com o peso que esta na balanca naquela hora.
     private var chipPendente = ""
-    private var chipPendenteViuPeso = false   // o animal deste chip ja esteve na balanca (se sair sem OK, o chip e descartado)
+    // De qual animal e o chip que esta em cima. Cada vez que a balanca sai do vazio conta um animal (cargaId).
+    // O chip lido com a balanca vazia, ou com o animal anterior (ja gravado) ainda em cima, e do PROXIMO animal.
+    // Quando o animal do chip sai da balanca sem OK, o chip e descartado (nao vai pro animal seguinte).
+    private var chipPendenteCarga = 0
+    private var cargaId = 0
+    private var balancaVazia = true
+    private var cargaGravada = -1   // cargaId do ultimo peso gravado numa linha
 
     // Balancas ACR1500/Heavy Duty nao mandam o peso sozinhas: respondem ao comando ";peso".
     // Enquanto conectada, o app pergunta o peso a cada 400ms.
@@ -145,7 +151,21 @@ class PesagemActivity : AppCompatActivity() {
         b.btnLimpar.setOnClickListener { limparLote() }
         b.btnFechar.setOnClickListener { fecharLote() }
         b.btnOk.setOnClickListener { confirmarChip() }
-        b.tvChipPendente.setOnClickListener { perguntarDescartarChip() }
+        b.tvChipPendente.setOnClickListener { confirmarChip() }   // v9.31: tocar na faixa do CHIP LIDO grava, igual ao OK
+        b.btnChipDescartar.setOnClickListener { perguntarDescartarChip() }
+        // SAIDA (v9.31): o OK e o botao que se aperta toda hora, fica bem grande; o ENVIAR LOTE (so no fim) fica pequeno
+        if (tipo == "saida") {
+            val dpOk = resources.displayMetrics.density
+            (b.btnOk.layoutParams as LinearLayout.LayoutParams).apply {
+                width = 0; weight = 1f; height = (110 * dpOk).toInt(); marginEnd = (10 * dpOk).toInt()
+            }
+            b.btnOk.textSize = 40f
+            (b.btnFechar.layoutParams as LinearLayout.LayoutParams).apply {
+                width = LinearLayout.LayoutParams.WRAP_CONTENT; weight = 0f; height = (52 * dpOk).toInt()
+                gravity = android.view.Gravity.BOTTOM
+            }
+            b.btnFechar.textSize = 12f
+        }
         // Pesagem de rotina: sem OK, o peso entra automatico; so fica o ENVIAR embaixo
         if (tipo == "pesagem") b.btnOk.visibility = android.view.View.GONE
         b.btnConfig.setOnClickListener { abrirConfig() }
@@ -330,7 +350,7 @@ class PesagemActivity : AppCompatActivity() {
 
     private fun onBalancaStatus(conectado: Boolean, msg: String) {
         balancaConectado = conectado
-        if (!conectado) { animalNaBalanca = null; pesoEstavelKg = 0.0; provisorio = null }
+        if (!conectado) { animalNaBalanca = null; pesoEstavelKg = 0.0; provisorio = null; balancaVazia = true }
         dlgSemChip?.let {
             if (it.isShowing) {
                 it.setMessage(textoSemChip())
@@ -695,7 +715,7 @@ class PesagemActivity : AppCompatActivity() {
     private fun pesoNaBalancaAgora() =
         balancaConectado && pesoBalanca >= pesoMinSemChip && System.currentTimeMillis() - pesoBalancaMs < 4000
 
-    private fun marcarPesoUsado(a: Animal, p: Double) { animalNaBalanca = a; pesoUsadoKg = p }
+    private fun marcarPesoUsado(a: Animal, p: Double) { animalNaBalanca = a; pesoUsadoKg = p; cargaGravada = cargaId }
 
     /** O peso que esta agora na balanca ja foi gravado numa linha do lote (mesmo animal ainda em cima). */
     private fun mesmoAnimalNaBalanca(): Boolean {
@@ -725,6 +745,9 @@ class PesagemActivity : AppCompatActivity() {
     /** A cada leitura da balanca: guarda o ultimo peso parado do animal, acerta a linha provisoria e a pergunta aberta. */
     private fun acompanharSemChip(p: Double, estavel: Boolean) {
         val vazia = p < pesoMinSemChip
+        if (!vazia && balancaVazia) cargaId++           // subiu um animal na balanca
+        val acabouCarga = vazia && !balancaVazia         // o animal acabou de sair
+        balancaVazia = vazia
         // Ultimo peso PARADO do animal que esta na balanca (zera se a balanca esvaziar ou o peso mudar muito)
         if (vazia) pesoEstavelKg = 0.0
         else if (estavel) pesoEstavelKg = p
@@ -747,9 +770,8 @@ class PesagemActivity : AppCompatActivity() {
         }
 
         // Chip em cima esperando o OK: se o animal saiu da balanca sem OK, o chip nao vale pro proximo animal
-        if (chipPendente.isNotBlank()) {
-            if (!vazia) chipPendenteViuPeso = true
-            else if (chipPendenteViuPeso) descartarChipPendente("⚠\nANIMAL SAIU SEM OK\nCHIP NÃO GRAVADO")
+        if (chipPendente.isNotBlank() && acabouCarga && chipPendenteCarga <= cargaId) {
+            descartarChipPendente("⚠\nANIMAL SAIU SEM OK\nCHIP NÃO GRAVADO")
         }
 
         // Pergunta PESAR SEM CHIP aberta: o peso mostrado e o peso que vai ser gravado
@@ -872,9 +894,9 @@ class PesagemActivity : AppCompatActivity() {
     }
 
     private fun mostrarChipPendente() {
-        if (chipPendente.isBlank()) { b.tvChipPendente.visibility = android.view.View.GONE; return }
-        b.tvChipPendente.text = "CHIP LIDO: $chipPendente\nAPERTE OK PARA GRAVAR"
-        b.tvChipPendente.visibility = android.view.View.VISIBLE
+        if (chipPendente.isBlank()) { b.rowChipPendente.visibility = android.view.View.GONE; return }
+        b.tvChipPendente.text = "CHIP LIDO: $chipPendente\nTOQUE AQUI OU NO OK PARA GRAVAR"
+        b.rowChipPendente.visibility = android.view.View.VISIBLE
     }
 
     /** O chip lido fica em cima; o ultimo chip lido e o que vale. So vai pra lista no OK. */
@@ -882,7 +904,8 @@ class PesagemActivity : AppCompatActivity() {
         if (chip == chipPendente) return
         dlgSemChip?.dismiss()   // o chip chegou: fecha a pergunta PESAR SEM CHIP, se estiver aberta
         chipPendente = chip
-        chipPendenteViuPeso = pesoNaBalancaAgora()
+        // Animal ainda nao gravado em cima da balanca: o chip e dele. Senao (balanca vazia ou o anterior ja gravado): e do proximo
+        chipPendenteCarga = if (pesoNaBalancaAgora() && cargaGravada != cargaId) cargaId else cargaId + 1
         mostrarChipPendente()
         beep()
     }
@@ -890,7 +913,6 @@ class PesagemActivity : AppCompatActivity() {
     private fun descartarChipPendente(aviso: String?) {
         if (chipPendente.isBlank()) return
         chipPendente = ""
-        chipPendenteViuPeso = false
         mostrarChipPendente()
         if (aviso != null) { Aviso.alerta(this, aviso); beep() }
     }
@@ -944,7 +966,6 @@ class PesagemActivity : AppCompatActivity() {
             if (!parado) { provisorio = novo; provisorioTexto = novo.peso }
         }
         chipPendente = ""
-        chipPendenteViuPeso = false
         mostrarChipPendente()
         adapter.notifyItemInserted(animais.size - 1)
         b.rvAnimais.scrollToPosition(animais.size - 1)
@@ -997,7 +1018,15 @@ class PesagemActivity : AppCompatActivity() {
         }
         val media = if (n > 0) total / n else 0.0
         b.tvPesoResumo.text = "PESO TOTAL: ${fmtKg(total)} kg   •   MÉDIO: ${fmtKg(media)} kg"
+        // SAIDA (v9.31): total e media tambem em arroba (peso dividido por 30)
+        if (tipo == "saida") {
+            b.tvArrobaResumo.visibility = android.view.View.VISIBLE
+            b.tvArrobaResumo.text = "TOTAL: ${fmtArroba(total / kgPorArroba)} @   •   MÉDIA: ${fmtArroba(media / kgPorArroba)} @ POR ANIMAL   (PESO ÷ ${fmtKg(kgPorArroba)})"
+        }
     }
+
+    private val kgPorArroba = 30.0
+    private fun fmtArroba(v: Double) = String.format(Locale("pt", "BR"), "%.2f", v)
 
     private fun fmtKg(v: Double) =
         if (v == Math.floor(v)) v.toLong().toString()
@@ -1006,7 +1035,7 @@ class PesagemActivity : AppCompatActivity() {
     private fun fecharLote() {
         // SAIDA: tem chip lido em cima esperando o OK. Avisa antes de enviar, pra ele nao ficar de fora sem querer
         if (tipo == "saida" && chipPendente.isNotBlank()) {
-            Aviso.alerta(this, "⚠\nTEM CHIP LIDO ESPERANDO O OK\nAPERTE OK OU TOQUE NO CHIP PARA DESCARTAR")
+            Aviso.alerta(this, "⚠\nTEM CHIP LIDO ESPERANDO O OK\nAPERTE OK, OU O ✕ PARA DESCARTAR")
             beep()
             return
         }

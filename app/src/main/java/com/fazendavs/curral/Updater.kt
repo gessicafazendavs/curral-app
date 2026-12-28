@@ -90,23 +90,92 @@ object Updater {
     }
 
     private fun baixar(act: Activity, apkUrl: String) {
-        Toast.makeText(act, "Baixando atualização...", Toast.LENGTH_SHORT).show()
+        // v9.31: janela com o andamento. Antes so aparecia "Baixando atualizacao..." e, com internet fraca, parecia parado.
+        var dlg: AlertDialog? = null
+        var texto: android.widget.TextView? = null
+        var barra: android.widget.ProgressBar? = null
+        try {
+            if (!act.isFinishing) {
+                val dp = act.resources.displayMetrics.density
+                val t = android.widget.TextView(act).apply { text = "BAIXANDO ATUALIZAÇÃO..."; textSize = 18f }
+                val bar = android.widget.ProgressBar(act, null, android.R.attr.progressBarStyleHorizontal).apply {
+                    max = 100; isIndeterminate = true
+                }
+                val caixa = android.widget.LinearLayout(act).apply {
+                    orientation = android.widget.LinearLayout.VERTICAL
+                    setPadding((24 * dp).toInt(), (16 * dp).toInt(), (24 * dp).toInt(), (12 * dp).toInt())
+                    addView(t); addView(bar)
+                }
+                dlg = AlertDialog.Builder(act).setTitle("ATUALIZAÇÃO").setView(caixa).setCancelable(false).show()
+                texto = t; barra = bar
+            }
+        } catch (_: Exception) { }
+        if (dlg == null) Toast.makeText(act, "Baixando atualização...", Toast.LENGTH_SHORT).show()
+        val janela = dlg
         Thread {
             try {
                 val destino = File(act.getExternalFilesDir(null), "update.apk")
                 val conn = (URL(apkUrl).openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 20000; readTimeout = 60000
+                    connectTimeout = 30000; readTimeout = 60000
                     instanceFollowRedirects = true
                 }
+                val total = conn.contentLength.toLong()   // -1 quando o servidor nao diz o tamanho
+                var lido = 0L
+                var ultimoPct = -2
                 conn.inputStream.use { input ->
-                    destino.outputStream().use { out -> input.copyTo(out) }
+                    destino.outputStream().use { out ->
+                        val buf = ByteArray(16 * 1024)
+                        while (true) {
+                            val n = input.read(buf)
+                            if (n < 0) break
+                            out.write(buf, 0, n)
+                            lido += n
+                            val pct = if (total > 0) (lido * 100 / total).toInt() else -1
+                            if (pct != ultimoPct || pct < 0) {
+                                ultimoPct = pct
+                                val mb = String.format(java.util.Locale("pt", "BR"), "%.1f", lido / 1048576.0)
+                                main.post {
+                                    try {
+                                        if (pct >= 0) {
+                                            barra?.isIndeterminate = false
+                                            barra?.progress = pct
+                                            texto?.text = "BAIXANDO ATUALIZAÇÃO... $pct%  ($mb MB)"
+                                        } else {
+                                            texto?.text = "BAIXANDO ATUALIZAÇÃO... $mb MB"
+                                        }
+                                    } catch (_: Exception) { }
+                                }
+                            }
+                        }
+                    }
                 }
                 conn.disconnect()
-                main.post { instalar(act, destino) }
+                if (total > 0 && lido < total) throw java.io.IOException("o arquivo veio pela metade")
+                main.post {
+                    try { janela?.dismiss() } catch (_: Exception) { }
+                    instalar(act, destino)
+                }
             } catch (e: Exception) {
-                main.post { Toast.makeText(act, "Falha ao baixar: ${e.message}", Toast.LENGTH_LONG).show() }
+                main.post {
+                    try { janela?.dismiss() } catch (_: Exception) { }
+                    falhaAoBaixar(act, apkUrl, e.message ?: "")
+                }
             }
         }.start()
+    }
+
+    private fun falhaAoBaixar(act: Activity, apkUrl: String, motivo: String) {
+        try {
+            if (act.isFinishing) return
+            AlertDialog.Builder(act)
+                .setTitle("NÃO BAIXOU A ATUALIZAÇÃO")
+                .setMessage("A INTERNET CAIU OU ESTÁ FRACA.\n\n$motivo")
+                .setPositiveButton("TENTAR DE NOVO") { _, _ -> baixar(act, apkUrl) }
+                .setNegativeButton("AGORA NÃO", null)
+                .show()
+        } catch (_: Exception) {
+            Toast.makeText(act, "Falha ao baixar: $motivo", Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun instalar(act: Activity, apk: File) {
