@@ -268,6 +268,19 @@
         android:gravity="center"
         android:textColor="#607D8B" />
 
+    <TextView
+        android:id="@+id/tvChipPendente"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:padding="10dp"
+        android:gravity="center"
+        android:background="#FFF176"
+        android:textColor="#000000"
+        android:textSize="20sp"
+        android:textStyle="bold"
+        android:visibility="gone" />
+
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

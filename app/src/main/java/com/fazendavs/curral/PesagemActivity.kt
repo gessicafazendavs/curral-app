@@ -66,6 +66,10 @@ class PesagemActivity : AppCompatActivity() {
     private var perguntaCongelada = false    // o animal saiu da balanca com a pergunta aberta: vale o peso que estava
     private var provisorio: Animal? = null   // linha gravada com a balanca se mexendo: acerta quando o peso parar
     private var provisorioTexto = ""
+    // v9.30 (SAIDA): o chip lido NAO vai mais sozinho pra lista. Fica em cima (faixa amarela) esperando o OK;
+    // o OK grava o chip com o peso que esta na balanca naquela hora.
+    private var chipPendente = ""
+    private var chipPendenteViuPeso = false   // o animal deste chip ja esteve na balanca (se sair sem OK, o chip e descartado)
 
     // Balancas ACR1500/Heavy Duty nao mandam o peso sozinhas: respondem ao comando ";peso".
     // Enquanto conectada, o app pergunta o peso a cada 400ms.
@@ -141,6 +145,7 @@ class PesagemActivity : AppCompatActivity() {
         b.btnLimpar.setOnClickListener { limparLote() }
         b.btnFechar.setOnClickListener { fecharLote() }
         b.btnOk.setOnClickListener { confirmarChip() }
+        b.tvChipPendente.setOnClickListener { perguntarDescartarChip() }
         // Pesagem de rotina: sem OK, o peso entra automatico; so fica o ENVIAR embaixo
         if (tipo == "pesagem") b.btnOk.visibility = android.view.View.GONE
         b.btnConfig.setOnClickListener { abrirConfig() }
@@ -550,6 +555,7 @@ class PesagemActivity : AppCompatActivity() {
             perguntarMesmoAnimal(chip, sc)
             return
         }
+        if (tipo == "saida") { segurarChip(chip); return }   // v9.30: na SAIDA o chip espera o OK
         adicionarChip(chip)
     }
 
@@ -636,6 +642,7 @@ class PesagemActivity : AppCompatActivity() {
     // Depois limpa os campos NAO salvos do painel de cima, pra reselecionar (lote misturado).
     private fun confirmarChip() {
         // SAIDA: OK sem chip lido grava o peso da balanca numa linha SEM CHIP (pergunta antes)
+        if (tipo == "saida" && chipPendente.isNotBlank()) { gravarChipPendente(false); return }
         if (tipo == "saida" && okSemChip()) return
         if (animais.isEmpty()) {
             if (tipo == "saida") Toast.makeText(this, "NENHUM CHIP LIDO. SEM CHIP: PONHA O ANIMAL NA BALANÇA E APERTE OK", Toast.LENGTH_LONG).show()
@@ -662,8 +669,8 @@ class PesagemActivity : AppCompatActivity() {
         ult.confirmado = true
         beep()
         toast(
-            if (!ult.chip.isBlank()) "CHIP SALVO ✓"
-            else if (jaEstava) "ESTE JÁ ESTÁ GRAVADO: ${ult.peso} KG"
+            if (jaEstava && tipo == "saida") "ESTE JÁ ESTÁ GRAVADO: ${ult.peso} KG"
+            else if (!ult.chip.isBlank()) "CHIP SALVO ✓"
             else "SEM CHIP SALVO ✓"
         )
         // Campos nao salvos (vermelho) limpam pra reselecionar no proximo animal
@@ -739,6 +746,12 @@ class PesagemActivity : AppCompatActivity() {
             }
         }
 
+        // Chip em cima esperando o OK: se o animal saiu da balanca sem OK, o chip nao vale pro proximo animal
+        if (chipPendente.isNotBlank()) {
+            if (!vazia) chipPendenteViuPeso = true
+            else if (chipPendenteViuPeso) descartarChipPendente("⚠\nANIMAL SAIU SEM OK\nCHIP NÃO GRAVADO")
+        }
+
         // Pergunta PESAR SEM CHIP aberta: o peso mostrado e o peso que vai ser gravado
         val d = dlgSemChip
         if (d != null && d.isShowing) {
@@ -771,12 +784,9 @@ class PesagemActivity : AppCompatActivity() {
         if (dlgSemChip?.isShowing == true) return
         // Peso que vai ser gravado: o peso PARADO deste animal; se ainda nao parou, o peso do momento
         perguntaCongelada = false
-        when {
-            !pesoNaBalancaAgora() -> { perguntaPesoKg = 0.0; perguntaPesoEstavel = false }
-            pesoBalancaEstavel -> { perguntaPesoKg = pesoBalanca; perguntaPesoEstavel = true }
-            pesoEstavelKg >= pesoMinSemChip && !pesoLonge(pesoBalanca, pesoEstavelKg) -> { perguntaPesoKg = pesoEstavelKg; perguntaPesoEstavel = true }
-            else -> { perguntaPesoKg = pesoBalanca; perguntaPesoEstavel = false }
-        }
+        val (pesoAgora, paradoAgora) = pesoDeAgora()
+        perguntaPesoKg = pesoAgora
+        perguntaPesoEstavel = paradoAgora
         val d = AlertDialog.Builder(this)
             .setTitle("PESAR SEM CHIP?")
             .setMessage(textoSemChip())
@@ -828,7 +838,7 @@ class PesagemActivity : AppCompatActivity() {
             .setTitle("É O MESMO ANIMAL?")
             .setMessage("VOCÊ PESOU AGORA UM ANIMAL SEM CHIP (${sc.peso} KG).\n\nO CHIP LIDO É DESSE ANIMAL?")
             .setPositiveButton("SIM, É O MESMO") { _, _ -> porChipNaLinha(chip, sc) }
-            .setNegativeButton("NÃO, É OUTRO") { _, _ -> if (animais.none { it.chip == chip }) adicionarChip(chip) }
+            .setNegativeButton("NÃO, É OUTRO") { _, _ -> if (animais.none { it.chip == chip }) segurarChip(chip) }
             .setCancelable(false)
             .setOnDismissListener { dlg -> if (dlgMesmoAnimal === dlg) dlgMesmoAnimal = null }
             .show()
@@ -842,7 +852,7 @@ class PesagemActivity : AppCompatActivity() {
     private fun porChipNaLinha(chip: String, sc: Animal) {
         if (animais.any { it.chip == chip }) return
         val idx = animais.indexOfFirst { it === sc }
-        if (idx < 0) { adicionarChip(chip); return }
+        if (idx < 0) { segurarChip(chip); return }
         val comChip = sc.copy(chip = chip)
         animais[idx] = comChip
         if (animalNaBalanca === sc) animalNaBalanca = comChip
@@ -850,6 +860,107 @@ class PesagemActivity : AppCompatActivity() {
         adapter.notifyItemChanged(idx)
         beep()
         toast("CHIP COLOCADO NA LINHA ✓")
+    }
+
+    // ---------- SAIDA: chip em cima esperando o OK (v9.30) ----------
+    /** O peso do animal que esta na balanca agora: o parado; se ainda nao parou, o do momento. Devolve (peso, parado). */
+    private fun pesoDeAgora(): Pair<Double, Boolean> = when {
+        !pesoNaBalancaAgora() -> Pair(0.0, false)
+        pesoBalancaEstavel -> Pair(pesoBalanca, true)
+        pesoEstavelKg >= pesoMinSemChip && !pesoLonge(pesoBalanca, pesoEstavelKg) -> Pair(pesoEstavelKg, true)
+        else -> Pair(pesoBalanca, false)
+    }
+
+    private fun mostrarChipPendente() {
+        if (chipPendente.isBlank()) { b.tvChipPendente.visibility = android.view.View.GONE; return }
+        b.tvChipPendente.text = "CHIP LIDO: $chipPendente\nAPERTE OK PARA GRAVAR"
+        b.tvChipPendente.visibility = android.view.View.VISIBLE
+    }
+
+    /** O chip lido fica em cima; o ultimo chip lido e o que vale. So vai pra lista no OK. */
+    private fun segurarChip(chip: String) {
+        if (chip == chipPendente) return
+        dlgSemChip?.dismiss()   // o chip chegou: fecha a pergunta PESAR SEM CHIP, se estiver aberta
+        chipPendente = chip
+        chipPendenteViuPeso = pesoNaBalancaAgora()
+        mostrarChipPendente()
+        beep()
+    }
+
+    private fun descartarChipPendente(aviso: String?) {
+        if (chipPendente.isBlank()) return
+        chipPendente = ""
+        chipPendenteViuPeso = false
+        mostrarChipPendente()
+        if (aviso != null) { Aviso.alerta(this, aviso); beep() }
+    }
+
+    private fun perguntarDescartarChip() {
+        if (chipPendente.isBlank()) return
+        AlertDialog.Builder(this)
+            .setTitle("DESCARTAR O CHIP LIDO?")
+            .setMessage("CHIP $chipPendente\n\nELE NÃO VAI PARA A LISTA.")
+            .setPositiveButton("DESCARTAR") { _, _ -> descartarChipPendente(null) }
+            .setNegativeButton("NÃO", null)
+            .show()
+    }
+
+    /** OK com chip em cima: grava a linha com o chip e o peso que esta na balanca agora. */
+    private fun gravarChipPendente(forcar: Boolean) {
+        val chip = chipPendente
+        if (chip.isBlank()) return
+        if (animais.any { it.chip == chip }) { descartarChipPendente(null); toast("Chip já no lote"); return }
+        val ult = animais.lastOrNull()
+        if (ult != null && semPesoValido(ult)) {
+            Aviso.alerta(this, "⚠\nFALTA NO ANTERIOR\nPESO")
+            beep()
+            return
+        }
+        if (compradorSel.isBlank()) {
+            Aviso.alerta(this, "⚠\nMARQUE O $rotuloParceiro\nANTES DE PESAR")
+            beep()
+            return
+        }
+        var p = 0.0
+        var parado = false
+        if (balancaConectado) {
+            if (!pesoNaBalancaAgora()) {
+                Aviso.alerta(this, "⚠\nSEM PESO NA BALANÇA\nNADA FOI GRAVADO")
+                beep()
+                return
+            }
+            // A balanca nao esvaziou desde o ultimo animal gravado: pergunta antes, pra nao gravar dois chips com o mesmo peso
+            if (!forcar && mesmoAnimalNaBalanca()) { perguntarOutroAnimal(); return }
+            val (pp, est) = pesoDeAgora()
+            p = pp
+            parado = est
+        }
+        val novo = Animal(chip)
+        if (p > 0) { novo.peso = fmtKg(p); novo.confirmado = true }
+        animais.add(novo)
+        if (p > 0) {
+            marcarPesoUsado(novo, p)
+            // Peso pego com a balanca se mexendo: se parar com o mesmo animal em cima, o peso da linha se acerta
+            if (!parado) { provisorio = novo; provisorioTexto = novo.peso }
+        }
+        chipPendente = ""
+        chipPendenteViuPeso = false
+        mostrarChipPendente()
+        adapter.notifyItemInserted(animais.size - 1)
+        b.rvAnimais.scrollToPosition(animais.size - 1)
+        atualizarContador()
+        beep()
+        toast(if (p > 0) "CHIP SALVO ✓" else "CHIP NA LINHA: DIGITE O PESO")
+    }
+
+    private fun perguntarOutroAnimal() {
+        val a = animalNaBalanca
+        AlertDialog.Builder(this)
+            .setTitle("É OUTRO ANIMAL?")
+            .setMessage("A BALANÇA NÃO ESVAZIOU DESDE O ÚLTIMO ANIMAL GRAVADO (${a?.peso ?: ""} KG).\n\nGRAVAR O CHIP $chipPendente COM O PESO DE AGORA?")
+            .setPositiveButton("SIM, GRAVAR") { _, _ -> gravarChipPendente(true) }
+            .setNegativeButton("NÃO", null)
+            .show()
     }
 
     // ---------- Lote ----------
@@ -868,6 +979,7 @@ class PesagemActivity : AppCompatActivity() {
             .setMessage("Apagar todos os ${animais.size} animais da lista?")
             .setPositiveButton("Apagar") { _, _ ->
                 animais.clear(); adapter.notifyDataSetChanged(); atualizarContador()
+                descartarChipPendente(null)
             }
             .setNegativeButton("Não", null).show()
     }
@@ -892,6 +1004,12 @@ class PesagemActivity : AppCompatActivity() {
         else String.format(Locale("pt", "BR"), "%.1f", v)
 
     private fun fecharLote() {
+        // SAIDA: tem chip lido em cima esperando o OK. Avisa antes de enviar, pra ele nao ficar de fora sem querer
+        if (tipo == "saida" && chipPendente.isNotBlank()) {
+            Aviso.alerta(this, "⚠\nTEM CHIP LIDO ESPERANDO O OK\nAPERTE OK OU TOQUE NO CHIP PARA DESCARTAR")
+            beep()
+            return
+        }
         if (animais.isEmpty()) { toast("Nenhum animal no lote"); return }
         // Trava: so envia com TODOS os campos preenchidos (todo animal precisa de peso valido)
         // Contagem (INDEA) nao tem peso: pula essa trava
