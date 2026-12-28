@@ -32,6 +32,13 @@ object Fila {
     /** Motivo da ultima falha de envio (pra mostrar na tela). Vazio quando o ultimo envio deu certo. */
     @Volatile var ultimoErro = ""
     private val ouvintes = CopyOnWriteArrayList<() -> Unit>()
+    // v9.38: numero do lote que o SERVIDOR deu a cada envio entregue (na SAIDA o numero do lote e do servidor, o mesmo
+    // que aparece na aba SAIDA do computador). So os ultimos, na memoria: a tela mostra depois do ENVIADO E SALVO.
+    private val codigos: MutableMap<String, String> = java.util.Collections.synchronizedMap(object : LinkedHashMap<String, String>() {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>?): Boolean = size > 30
+    })
+    /** Numero do lote que o servidor deu a este envio ("" se ainda nao foi entregue ou se o servidor nao numerou). */
+    fun codigoDoServidor(id: String): String = if (id.isBlank()) "" else (codigos[id] ?: "")
 
     private fun prefs(ctx: Context) =
         ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -118,6 +125,7 @@ object Fila {
                 if (corpo == null) { remover(app, item.optString("id")); mudou = true; continue }   // item vazio: nada a mandar
                 val r = Sync.postarManejo(app, corpo)
                 if (r.ok) {
+                    if (r.codigo.isNotBlank()) codigos[item.optString("id")] = r.codigo
                     remover(app, item.optString("id"))
                     ultimoErro = ""
                     mudou = true

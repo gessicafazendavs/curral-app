@@ -125,10 +125,12 @@ class PesagemActivity : AppCompatActivity() {
 
     // v9.35: quando o lote que ficou guardado no aparelho acaba de ser entregue, a tela avisa
     private var esperandoFila = false
+    private var ultimoEnvioId = ""   // v9.38: numero do ultimo envio desta tela, pra mostrar o LOTE que o servidor deu
     private val ouvinteFila: () -> Unit = {
         if (esperandoFila && !isFinishing && !isDestroyed && Fila.quantos(this) == 0) {
             esperandoFila = false
-            b.tvStatus.text = "ENVIADO E SALVO ✓ (O LOTE GUARDADO JÁ FOI)"
+            val loteSrv = Fila.codigoDoServidor(ultimoEnvioId)
+            b.tvStatus.text = "ENVIADO E SALVO ✓ (O LOTE GUARDADO JÁ FOI)" + (if (loteSrv.isNotBlank()) " • LOTE $loteSrv" else "")
             toast("O LOTE GUARDADO FOI ENVIADO ✓")
         }
     }
@@ -249,6 +251,15 @@ class PesagemActivity : AppCompatActivity() {
                     compradorSel = nome; b.btnComprador.text = "$rotuloParceiro: " + nome.ifBlank { "—" }
                 }
             }
+        }
+
+        // v9.38 SAIDA: o MOTIVO e obrigatorio, igual ao CLIENTE (botao MOTIVO; sem ele o ENVIAR LOTE nao envia). O numero do
+        // lote e dado pelo SERVIDOR (o mesmo da aba SAIDA do computador): a linha do codigo do aplicativo nao aparece aqui.
+        if (tipo == "saida") {
+            b.rowCodigo.visibility = android.view.View.GONE
+            b.btnMotivoSaida.visibility = android.view.View.VISIBLE
+            mostrarMotivoSaida()
+            b.btnMotivoSaida.setOnClickListener { escolherMotivoSaida(null) }
         }
 
         // Padrao do lote (so na entrada): SALVAR sexo/raca/idade pra puxar automatico
@@ -696,6 +707,44 @@ class PesagemActivity : AppCompatActivity() {
             .setTitle(titulo)
             .setItems(arr) { _, i -> cb(arr[i]) }
             .setNegativeButton("Fechar", null)
+            .show()
+    }
+
+    private fun mostrarMotivoSaida() { b.btnMotivoSaida.text = "MOTIVO: " + motivo.ifBlank { "—" } }
+
+    /** v9.38 SAIDA: escolhe o motivo na lista (a mesma do DAR SAIDA do computador) ou digita outro. */
+    private fun escolherMotivoSaida(depois: (() -> Unit)?) {
+        val lista = Cadastros.motivosSaida(this)
+        val itens = (lista + "OUTRO MOTIVO (DIGITAR)").toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("MOTIVO DA SAÍDA")
+            .setItems(itens) { _, i ->
+                if (i < lista.size) { motivo = lista[i]; mostrarMotivoSaida(); depois?.invoke() }
+                else digitarMotivoSaida(depois)
+            }
+            .setNegativeButton("FECHAR", null)
+            .show()
+    }
+
+    private fun digitarMotivoSaida(depois: (() -> Unit)?) {
+        val et = EditText(this).apply {
+            hint = "MOTIVO DA SAÍDA"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
+            filters = arrayOf(android.text.InputFilter.LengthFilter(60))
+        }
+        val dpM = resources.displayMetrics.density
+        val cont = android.widget.FrameLayout(this)
+        cont.setPadding((16 * dpM).toInt(), (8 * dpM).toInt(), (16 * dpM).toInt(), 0)
+        cont.addView(et)
+        AlertDialog.Builder(this)
+            .setTitle("QUAL O MOTIVO DA SAÍDA?")
+            .setView(cont)
+            .setPositiveButton("OK") { _, _ ->
+                val m = et.text.toString().trim().uppercase()
+                if (m.isBlank()) { toast("ESCREVA O MOTIVO DA SAÍDA"); return@setPositiveButton }
+                motivo = m; mostrarMotivoSaida(); depois?.invoke()
+            }
+            .setNegativeButton("CANCELAR", null)
             .show()
     }
 
@@ -1460,6 +1509,8 @@ class PesagemActivity : AppCompatActivity() {
             if (compradorSel.isBlank()) { toast("Marque o $rotuloParceiro"); return }
         }
         if (tipo == "saida" && compradorSel.isBlank()) { toast("Marque o $rotuloParceiro"); return }
+        // v9.38 SAIDA: nao envia sem MOTIVO. Abre a lista na hora; escolhido o motivo, segue pro envio.
+        if (tipo == "saida" && motivo.isBlank()) { escolherMotivoSaida { fecharLote() }; return }
         if (tipo == "contagemsimples" && b.etMotivo.text.toString().trim().isBlank()) { toast("Escreva o NOME DO LOTE"); return }
         if (!Sync.temToken(this)) { abrirConfig(); toast("CONFIGURE O TOKEN DE SINCRONIZAÇÃO"); return }
         // Pesagem de rotina: no envio pergunta MOTIVO e CÓDIGO (código já vem aleatório)
@@ -1502,7 +1553,8 @@ class PesagemActivity : AppCompatActivity() {
         val nSemChip = animais.count { it.chip.isBlank() }
         AlertDialog.Builder(this)
             .setTitle("Fechar lote")
-            .setMessage("Enviar ${animais.size} animais?" + if (nSemChip > 0) "\n$nSemChip SEM CHIP" else "")
+            .setMessage("Enviar ${animais.size} animais?" + (if (nSemChip > 0) "\n$nSemChip SEM CHIP" else "") +
+                (if (tipo == "saida") "\n\nMOTIVO: $motivo\n$rotuloParceiro: $compradorSel" else ""))
             .setView(cont)
             .setPositiveButton("Enviar") { _, _ -> observacao = et.text.toString().trim(); enviar() }
             .setNegativeButton("Não", null).show()
@@ -1514,7 +1566,8 @@ class PesagemActivity : AppCompatActivity() {
         val motivoFinal = if (tipo == "pesagem" || tipo == "contagemsimples") b.etMotivo.text.toString().trim() else motivo
         if (motivoFinal.isNotBlank()) body.put("motivo", motivoFinal)
         val codigoLote = b.etCodigo.text.toString().trim()
-        if (codigoLote.isNotBlank()) body.put("codigo", codigoLote)
+        // v9.38: na SAIDA o numero do lote e dado pelo SERVIDOR; o aplicativo nao manda mais o dele (02, 03...)
+        if (codigoLote.isNotBlank() && tipo != "saida") body.put("codigo", codigoLote)
         if (observacao.isNotBlank()) body.put("observacao", observacao)
         val resp = Session.nome(this)
         if (resp.isNotBlank()) body.put("responsavel", resp)
@@ -1550,10 +1603,11 @@ class PesagemActivity : AppCompatActivity() {
                 chipsCadastrados.removeAll(chipsEnviados.toSet())
             }
             qtd = animais.size
+            ultimoEnvioId = body.optString("envioId")
             animais.clear(); adapter.notifyDataSetChanged(); atualizarContador()
             descartarChipPendente(null)
             // Lote guardado: avança o código pro próximo (01 -> 02...). Pesagem usa código aleatório, nao mexe no contador.
-            if (tipo != "pesagem") {
+            if (tipo != "pesagem" && tipo != "saida") {
                 Lote.usado(this, codigoLote)
                 b.etCodigo.setText(Lote.proximo(this))
             }
@@ -1569,8 +1623,9 @@ class PesagemActivity : AppCompatActivity() {
                 }
                 Sync.Envio.ENVIADO -> {
                     esperandoFila = false
-                    b.tvStatus.text = "ENVIADO E SALVO"
-                    avisoGrandeEnviado(qtd)
+                    val loteSrv = Fila.codigoDoServidor(ultimoEnvioId)
+                    b.tvStatus.text = "ENVIADO E SALVO" + (if (loteSrv.isNotBlank()) " • LOTE $loteSrv" else "")
+                    avisoGrandeEnviado(qtd, loteSrv)
                 }
                 Sync.Envio.GUARDADO -> {
                     esperandoFila = true   // a tela avisa quando ele for entregue
@@ -1636,9 +1691,9 @@ class PesagemActivity : AppCompatActivity() {
     }
 
     // Aviso grande na tela quando o lote foi enviado e salvo; some sozinho
-    private fun avisoGrandeEnviado(qtd: Int) {
+    private fun avisoGrandeEnviado(qtd: Int, loteSrv: String = "") {
         val tv = android.widget.TextView(this).apply {
-            text = "✔\nENVIADO E SALVO\n$qtd ANIMAIS"
+            text = "✔\nENVIADO E SALVO\n$qtd ANIMAIS" + (if (loteSrv.isNotBlank()) "\nLOTE $loteSrv" else "")
             textSize = 34f
             setTypeface(typeface, android.graphics.Typeface.BOLD)
             setTextColor(android.graphics.Color.WHITE)

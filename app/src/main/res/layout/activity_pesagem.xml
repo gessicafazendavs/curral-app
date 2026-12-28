@@ -63,6 +63,7 @@
     </LinearLayout>
 
     <LinearLayout
+        android:id="@+id/rowCodigo"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
@@ -118,6 +119,15 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="6dp"
         android:text="COMPRADOR: —"
+        android:textSize="15sp"
+        android:visibility="gone" />
+
+    <Button
+        android:id="@+id/btnMotivoSaida"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:text="MOTIVO: —"
         android:textSize="15sp"
         android:visibility="gone" />
 

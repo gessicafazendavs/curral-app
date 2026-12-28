@@ -37,7 +37,7 @@ object Sync {
         enviarOuGuardar(ctx, body) { r -> cb(r != Envio.ERRO) }
     }
 
-    class Resposta(val ok: Boolean, val erro: String)
+    class Resposta(val ok: Boolean, val erro: String, val codigo: String = "")
 
     /** Manda um manejo pro servidor AGORA e espera a resposta. Chamar de dentro de uma thread (quem usa e a Fila). */
     fun postarManejo(ctx: Context, body: JSONObject): Resposta {
@@ -58,8 +58,10 @@ object Sync {
                 // resposta (pagina de login de um wi-fi, resposta cortada no meio) deixa o lote guardado pra tentar de novo;
                 // o servidor reconhece o numero do lote e nao grava duas vezes.
                 val txt = try { conn.inputStream.bufferedReader().use { it.readText() } } catch (_: Exception) { "" }
-                val gravou = try { JSONObject(txt).optBoolean("ok", false) } catch (_: Exception) { false }
-                if (gravou) Resposta(true, "") else Resposta(false, "O SERVIDOR NÃO CONFIRMOU")
+                val j = try { JSONObject(txt) } catch (_: Exception) { null }
+                val gravou = j?.optBoolean("ok", false) ?: false
+                // v9.38: na SAIDA o numero do lote e dado pelo servidor e vem na resposta ("codigo")
+                if (gravou) Resposta(true, "", j?.optString("codigo", "") ?: "") else Resposta(false, "O SERVIDOR NÃO CONFIRMOU")
             }
         } catch (e: Exception) {
             Resposta(false, "SEM INTERNET")
