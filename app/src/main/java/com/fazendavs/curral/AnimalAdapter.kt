@@ -49,7 +49,7 @@ class AnimalAdapter(
     override fun onBindViewHolder(holder: VH, position: Int) {
         val animal = itens[position]
         holder.tvOrdem.text = (position + 1).toString()
-        holder.tvChip.text = animal.chip
+        holder.tvChip.text = animal.chip.ifBlank { "SEM CHIP" }
 
         holder.watcher?.let { holder.etPeso.removeTextChangedListener(it) }
         holder.etPeso.setText(animal.peso)
