@@ -76,6 +76,14 @@ class PesagemActivity : AppCompatActivity() {
     private var cargaId = 0
     private var balancaVazia = true
     private var cargaGravada = -1   // cargaId do ultimo peso gravado numa linha
+    // v9.33 (SAIDA): GRAVAR SOZINHO. Com o peso PARADO por 2 segundos grava sem apertar OK; peso se mexendo nunca grava sozinho.
+    // 0 = desligado (so no OK)   1 = so quando tem chip lido   2 = com chip e tambem sem chip
+    private var modoAuto = 0
+    private var paradoDesdeMs = 0L
+    private var paradoUltimoMs = 0L
+    private var paradoRefKg = 0.0
+    private var avisouClienteCarga = -1
+    private val autoParadoMs = 2000L
 
     // Balancas ACR1500/Heavy Duty nao mandam o peso sozinhas: respondem ao comando ";peso".
     // Enquanto conectada, o app pergunta o peso a cada 400ms.
@@ -153,6 +161,12 @@ class PesagemActivity : AppCompatActivity() {
         b.btnOk.setOnClickListener { confirmarChip() }
         b.tvChipPendente.setOnClickListener { confirmarChip() }   // v9.31: tocar na faixa do CHIP LIDO grava, igual ao OK
         b.btnChipDescartar.setOnClickListener { perguntarDescartarChip() }
+        if (tipo == "saida") {
+            modoAuto = prefs.getInt("saidaAuto", 1).coerceIn(0, 2)
+            b.btnAuto.visibility = android.view.View.VISIBLE
+            b.btnAuto.setOnClickListener { escolherModoAuto() }
+            mostrarModoAuto()
+        }
         // v9.31 (SAIDA) e v9.32 (ENTRADA e as duas CONTAGENS): o OK e o botao que se aperta toda hora, fica bem grande;
         // o ENVIAR LOTE (so no fim) fica pequeno. A PESAGEM DE ROTINA nao tem OK e o NASCIMENTO e outra tela: nao mudam.
         if (tipo == "saida" || tipo == "entrada" || tipo == "contagem" || tipo == "contagemsimples") {
@@ -351,7 +365,7 @@ class PesagemActivity : AppCompatActivity() {
 
     private fun onBalancaStatus(conectado: Boolean, msg: String) {
         balancaConectado = conectado
-        if (!conectado) { animalNaBalanca = null; pesoEstavelKg = 0.0; provisorio = null; balancaVazia = true }
+        if (!conectado) { animalNaBalanca = null; pesoEstavelKg = 0.0; provisorio = null; balancaVazia = true; paradoDesdeMs = 0L }
         dlgSemChip?.let {
             if (it.isShowing) {
                 it.setMessage(textoSemChip())
@@ -770,6 +784,21 @@ class PesagemActivity : AppCompatActivity() {
             }
         }
 
+        // GRAVAR SOZINHO (SAIDA): o peso tem que ficar PARADO por 2 segundos seguidos
+        if (tipo == "saida" && modoAuto != 0) {
+            if (estavel && !vazia) {
+                val agoraP = System.currentTimeMillis()
+                if (paradoDesdeMs == 0L || kotlin.math.abs(p - paradoRefKg) > 2.0 || agoraP - paradoUltimoMs > 1500) {
+                    paradoDesdeMs = agoraP; paradoRefKg = p   // comecou a parar agora (ou o peso mudou, ou ficou sem leitura)
+                } else if (agoraP - paradoDesdeMs >= autoParadoMs) {
+                    gravarSozinho()
+                }
+                paradoUltimoMs = agoraP
+            } else {
+                paradoDesdeMs = 0L
+            }
+        }
+
         // Chip em cima esperando o OK: se o animal saiu da balanca sem OK, o chip nao vale pro proximo animal
         if (chipPendente.isNotBlank() && acabouCarga && chipPendenteCarga <= cargaId) {
             descartarChipPendente("⚠\nANIMAL SAIU SEM OK\nCHIP NÃO GRAVADO")
@@ -983,6 +1012,57 @@ class PesagemActivity : AppCompatActivity() {
             .setPositiveButton("SIM, GRAVAR") { _, _ -> gravarChipPendente(true) }
             .setNegativeButton("NÃO", null)
             .show()
+    }
+
+    // ---------- SAIDA: GRAVAR SOZINHO com o peso parado (v9.33) ----------
+    private val nomesModoAuto = arrayOf("DESLIGADO (SÓ NO OK)", "SÓ COM CHIP", "COM CHIP E SEM CHIP")
+
+    private fun mostrarModoAuto() {
+        b.btnAuto.text = "GRAVAR SOZINHO: " + nomesModoAuto[modoAuto]
+        b.btnAuto.backgroundTintList = ContextCompat.getColorStateList(
+            this, if (modoAuto == 0) android.R.color.darker_gray else R.color.verde
+        )
+        b.btnAuto.setTextColor(0xFFFFFFFF.toInt())
+    }
+
+    private fun escolherModoAuto() {
+        AlertDialog.Builder(this)
+            .setTitle("GRAVAR SOZINHO (PESO PARADO 2 SEGUNDOS)")
+            .setSingleChoiceItems(nomesModoAuto, modoAuto) { d, i ->
+                modoAuto = i
+                paradoDesdeMs = 0L
+                prefs.edit().putInt("saidaAuto", i).apply()
+                mostrarModoAuto()
+                d.dismiss()
+            }
+            .setNegativeButton("FECHAR", null)
+            .show()
+    }
+
+    /** O peso esta parado ha 2 segundos: grava sem OK (o chip que esta em cima; ou sem chip, se a opcao deixar). */
+    private fun gravarSozinho() {
+        if (cargaGravada == cargaId || mesmoAnimalNaBalanca()) return   // este animal ja foi gravado
+        if (dlgSemChip?.isShowing == true || dlgMesmoAnimal?.isShowing == true) return   // pergunta aberta: espera a resposta
+        val ult = animais.lastOrNull()
+        if (ult != null && semPesoValido(ult)) return   // linha anterior esperando o peso
+        val temChip = chipPendente.isNotBlank()
+        if (!temChip && modoAuto != 2) return   // sem chip so grava sozinho na opcao COM CHIP E SEM CHIP
+        if (compradorSel.isBlank()) {
+            if (avisouClienteCarga != cargaId) {
+                avisouClienteCarga = cargaId
+                Aviso.alerta(this, "⚠\nMARQUE O $rotuloParceiro\nPARA GRAVAR")
+                beep()
+            }
+            return
+        }
+        if (temChip) {
+            gravarChipPendente(true)
+        } else {
+            perguntaPesoKg = pesoBalanca
+            perguntaPesoEstavel = true
+            perguntaCongelada = false
+            gravarSemChip()
+        }
     }
 
     // ---------- Lote ----------
