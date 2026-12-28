@@ -19,11 +19,13 @@ object Chips {
         val prefs = ctx.getSharedPreferences("curral", Context.MODE_PRIVATE)
         val set = (prefs.getString("chipsCache", "") ?: "")
             .split(",").filter { it.isNotBlank() }.toHashSet()
+        // v9.36: quem entrou de novo deixa de constar como "ja deu saida"
+        val saiu = (prefs.getString("chipsSaidaCache", "") ?: "").split(",").filter { it.isNotBlank() }.toHashSet()
         for (c in chips) {
             val d = c.filter { it.isDigit() }
-            if (d.isNotBlank()) set.add(d)
+            if (d.isNotBlank()) { set.add(d); saiu.remove(d) }
         }
-        prefs.edit().putString("chipsCache", set.joinToString(",")).apply()
+        prefs.edit().putString("chipsCache", set.joinToString(",")).putString("chipsSaidaCache", saiu.joinToString(",")).apply()
     }
 
     /** Remove chips do cache local (ex: logo apos uma saida). */
@@ -32,8 +34,18 @@ object Chips {
         val prefs = ctx.getSharedPreferences("curral", Context.MODE_PRIVATE)
         val set = (prefs.getString("chipsCache", "") ?: "")
             .split(",").filter { it.isNotBlank() }.toHashSet()
-        for (c in chips) { val d = c.filter { it.isDigit() }; if (d.isNotBlank()) set.remove(d) }
-        prefs.edit().putString("chipsCache", set.joinToString(",")).apply()
+        // v9.36: guarda tambem que esses chips deram saida, pro aviso dizer JA DEU SAIDA em vez de NAO REGISTRADO
+        val saiu = (prefs.getString("chipsSaidaCache", "") ?: "").split(",").filter { it.isNotBlank() }.toHashSet()
+        for (c in chips) { val d = c.filter { it.isDigit() }; if (d.isNotBlank()) { set.remove(d); saiu.add(d) } }
+        prefs.edit().putString("chipsCache", set.joinToString(",")).putString("chipsSaidaCache", saiu.joinToString(",")).apply()
+    }
+
+    /** O chip ja deu saida, pelo que o aparelho sabe (lista do servidor e os lotes de saida mandados deste aparelho). */
+    fun deuSaida(ctx: Context, chip: String): Boolean {
+        val d = chip.filter { it.isDigit() }
+        if (d.isBlank()) return false
+        val prefs = ctx.getSharedPreferences("curral", Context.MODE_PRIVATE)
+        return ("," + (prefs.getString("chipsSaidaCache", "") ?: "") + ",").contains(",$d,")
     }
 
     /** Conjunto de chips ATIVOS (cadastrados e ainda no rebanho) conhecidos no aparelho. */
@@ -87,7 +99,16 @@ object Chips {
             novos.addAll(existentes)
 
             // Tira os que ja deram SAIDA (nao contam mais no rebanho)
-            try { novos.removeAll(Sync.chipsSaidaSync(ctx)) } catch (_: Exception) { }
+            try {
+                val saiuNoServidor = Sync.chipsSaidaSync(ctx)
+                novos.removeAll(saiuNoServidor)
+                // v9.36: guarda a lista de quem ja deu saida (so quando o servidor respondeu), junto com as saidas daqui
+                if (saiuNoServidor.isNotEmpty()) {
+                    val saiu = HashSet(saiuNoServidor)
+                    Fila.aplicarSaidasGuardadas(ctx, saiu)
+                    prefs.edit().putString("chipsSaidaCache", saiu.joinToString(",")).apply()
+                }
+            } catch (_: Exception) { }
 
             // Lotes ainda guardados no aparelho (sem internet): a saida deles ja tira o chip, a entrada ja poe
             Fila.aplicarNosChips(ctx, novos, guardadosAntes)

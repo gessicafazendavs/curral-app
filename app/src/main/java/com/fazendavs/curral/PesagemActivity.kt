@@ -92,6 +92,9 @@ class PesagemActivity : AppCompatActivity() {
     private var linhaAutoSemChip: Animal? = null   // linha SEM CHIP que o GRAVAR SOZINHO gravou pro animal que esta na balanca
     private var linhaAutoCarga = -1
     private var textoEspera = "?"           // o que a faixa amarela esta mostrando agora
+    // v9.36 (SAIDA, gravando no OK): com a opcao NO OK: COM CHIP E SEM CHIP o OK grava direto tambem o animal SEM CHIP,
+    // com o peso que esta na balanca, sem a pergunta PESAR SEM CHIP?
+    private var okDireto = false
 
     // Balancas ACR1500/Heavy Duty nao mandam o peso sozinhas: respondem ao comando ";peso".
     // Enquanto conectada, o app pergunta o peso a cada 400ms.
@@ -181,6 +184,7 @@ class PesagemActivity : AppCompatActivity() {
         b.btnChipDescartar.setOnClickListener { perguntarDescartarChip() }
         if (tipo == "saida") {
             modoAuto = prefs.getInt("saidaAuto", 1).coerceIn(0, 2)
+            okDireto = prefs.getBoolean("saidaOkDireto", false)
             b.btnAuto.visibility = android.view.View.VISIBLE
             b.btnAuto.setOnClickListener { escolherModoAuto() }
             mostrarModoAuto()
@@ -575,8 +579,13 @@ class PesagemActivity : AppCompatActivity() {
         }
         // SAÍDA, PESAGEM e CONTAGEM: só vale animal ATIVO. Chip que deu saída / não existe: recusa.
         if ((tipo == "pesagem" || tipo == "contagem" || tipo == "saida" || tipo == "contagemsimples") && !chipsCadastrados.contains(chip)) {
-            Aviso.alerta(this, "⚠\nCHIP NÃO REGISTRADO\nANIMAL NÃO ESTÁ ATIVO")
+            // v9.36: o aviso mostra QUAL chip foi recusado e por que (ja deu saida, ou nao esta na lista de ativos do
+            // aparelho), e o numero fica na linha de cima depois que o aviso some, pra poder conferir.
+            val saiu = Chips.deuSaida(this, chip)
+            Aviso.alerta(this, "⚠\n" + (if (saiu) "CHIP JÁ DEU SAÍDA" else "CHIP NÃO REGISTRADO") + "\nANIMAL NÃO ESTÁ ATIVO\n$chip")
             beep()
+            val hora = SimpleDateFormat("HH:mm", Locale("pt", "BR")).format(Date())
+            b.tvStatus.text = "RECUSADO $hora: $chip (" + (if (saiu) "JÁ DEU SAÍDA" else "NÃO REGISTRADO") + ")"
             return
         }
         // ENTRADA e SAÍDA: comprador obrigatório antes do primeiro chip
@@ -781,6 +790,15 @@ class PesagemActivity : AppCompatActivity() {
         if (compradorSel.isBlank()) {
             Aviso.alerta(this, "⚠\nMARQUE O $rotuloParceiro\nANTES DE PESAR")
             beep()
+            return true
+        }
+        // v9.36, opcao NO OK: COM CHIP E SEM CHIP: com o animal na balanca o OK grava direto, sem pergunta
+        if (okDireto && modoAuto == 0 && balancaConectado && pesoNaBalancaAgora()) {
+            val (pesoAgora, paradoAgora) = pesoDeAgora()
+            perguntaPesoKg = pesoAgora
+            perguntaPesoEstavel = paradoAgora
+            perguntaCongelada = false
+            gravarSemChip()
             return true
         }
         perguntarSemChip()   // mesmo sem peso ainda: a pergunta fica esperando o animal e mostra o peso
@@ -1091,10 +1109,18 @@ class PesagemActivity : AppCompatActivity() {
     }
 
     // ---------- SAIDA: GRAVAR SOZINHO com o peso parado (v9.33) ----------
-    private val nomesModoAuto = arrayOf("DESLIGADO (SÓ NO OK)", "SÓ COM CHIP", "COM CHIP E SEM CHIP")
+    // v9.36: 4 jeitos de gravar na SAIDA. Os dois primeiros no OK; os dois ultimos sozinho (peso parado 2 segundos).
+    private val nomesModo = arrayOf("NO OK (SEM CHIP PERGUNTA)", "NO OK: COM CHIP E SEM CHIP", "SOZINHO: SÓ COM CHIP", "SOZINHO: COM CHIP E SEM CHIP")
+
+    private fun modoEscolhido(): Int = when {
+        modoAuto == 1 -> 2
+        modoAuto == 2 -> 3
+        okDireto -> 1
+        else -> 0
+    }
 
     private fun mostrarModoAuto() {
-        b.btnAuto.text = "GRAVAR SOZINHO: " + nomesModoAuto[modoAuto]
+        b.btnAuto.text = "GRAVAR: " + nomesModo[modoEscolhido()]
         b.btnAuto.backgroundTintList = ContextCompat.getColorStateList(
             this, if (modoAuto == 0) android.R.color.darker_gray else R.color.verde
         )
@@ -1103,11 +1129,12 @@ class PesagemActivity : AppCompatActivity() {
 
     private fun escolherModoAuto() {
         AlertDialog.Builder(this)
-            .setTitle("GRAVAR SOZINHO (PESO PARADO 2 SEGUNDOS)")
-            .setSingleChoiceItems(nomesModoAuto, modoAuto) { d, i ->
-                modoAuto = i
+            .setTitle("COMO GRAVAR (SOZINHO = PESO PARADO 2 SEGUNDOS)")
+            .setSingleChoiceItems(nomesModo, modoEscolhido()) { d, i ->
+                modoAuto = when (i) { 2 -> 1; 3 -> 2; else -> 0 }
+                okDireto = i == 1
                 paradoDesdeMs = 0L
-                prefs.edit().putInt("saidaAuto", i).apply()
+                prefs.edit().putInt("saidaAuto", modoAuto).putBoolean("saidaOkDireto", okDireto).apply()
                 mostrarModoAuto()
                 mostrarChipPendente()
                 d.dismiss()

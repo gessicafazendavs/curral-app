@@ -195,6 +195,21 @@ object Fila {
         } catch (_: Exception) { }
     }
 
+    /** Poe na lista os chips dos lotes de SAIDA ainda guardados no aparelho (o servidor ainda nao sabe deles). */
+    fun aplicarSaidasGuardadas(ctx: Context, set: MutableSet<String>) {
+        try {
+            for (item in pendentes(ctx)) {
+                val c = item.optJSONObject("corpo") ?: continue
+                if (c.optString("tipo") != "saida") continue
+                val arr = c.optJSONArray("animais") ?: continue
+                for (i in 0 until arr.length()) {
+                    val chip = (arr.optJSONObject(i)?.optString("chip") ?: "").filter { it.isDigit() }
+                    if (chip.length >= 8) set.add(chip)
+                }
+            }
+        } catch (_: Exception) { }
+    }
+
     /** Lancamentos de IATF ainda guardados continuam valendo no aparelho depois de puxar o estado do servidor. */
     fun aplicarNoIatf(ctx: Context) {
         try {
