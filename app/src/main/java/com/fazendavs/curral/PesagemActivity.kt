@@ -1215,32 +1215,47 @@ class PesagemActivity : AppCompatActivity() {
 
         val chipsEnviados = animais.map { it.chip }
 
+        // v9.34: o lote e guardado no aparelho e a lista ja e limpa na hora; o envio nao depende mais de ter internet agora
         b.btnFechar.isEnabled = false
-        b.tvStatus.text = "Enviando lote..."
-        Sync.enviarManejo(this, body) { ok ->
+        b.tvStatus.text = "GUARDANDO O LOTE..."
+        var qtd = 0
+        Sync.enviarOuGuardar(this, body, aoGuardar = {
+            // Entrada: marca os chips como cadastrados JA no aparelho, pra nao virar nascimento/entrada de novo
+            if (tipo == "entrada") {
+                Chips.adicionarLocal(this, chipsEnviados)
+                chipsCadastrados.addAll(chipsEnviados)
+            }
+            // Saida: tira os chips do rebanho JA no aparelho (nao contam mais)
+            if (tipo == "saida") {
+                Chips.removerLocal(this, chipsEnviados)
+                chipsCadastrados.removeAll(chipsEnviados.toSet())
+            }
+            qtd = animais.size
+            animais.clear(); adapter.notifyDataSetChanged(); atualizarContador()
+            descartarChipPendente(null)
+            // Lote guardado: avança o código pro próximo (01 -> 02...). Pesagem usa código aleatório, nao mexe no contador.
+            if (tipo != "pesagem") {
+                Lote.usado(this, codigoLote)
+                b.etCodigo.setText(Lote.proximo(this))
+            }
             b.btnFechar.isEnabled = true
-            if (ok) {
-                // Entrada: marca os chips como cadastrados JA no aparelho, pra nao virar nascimento/entrada de novo
-                if (tipo == "entrada") {
-                    Chips.adicionarLocal(this, chipsEnviados)
-                    chipsCadastrados.addAll(chipsEnviados)
+            b.tvStatus.text = "LOTE GUARDADO. ENVIANDO..."
+        }) { r ->
+            if (isFinishing || isDestroyed) return@enviarOuGuardar
+            when (r) {
+                Sync.Envio.ERRO -> {
+                    b.btnFechar.isEnabled = true
+                    b.tvStatus.text = "NÃO CONSEGUI GUARDAR O LOTE"
+                    toast("Não consegui guardar o lote. A lista continua na tela, tente de novo.")
                 }
-                // Saida: tira os chips do rebanho JA no aparelho (nao contam mais)
-                if (tipo == "saida") {
-                    Chips.removerLocal(this, chipsEnviados)
-                    chipsCadastrados.removeAll(chipsEnviados.toSet())
+                Sync.Envio.ENVIADO -> {
+                    b.tvStatus.text = "ENVIADO E SALVO"
+                    avisoGrandeEnviado(qtd)
                 }
-                val qtd = animais.size
-                animais.clear(); adapter.notifyDataSetChanged(); atualizarContador()
-                b.tvStatus.text = "ENVIADO E SALVO"
-                avisoGrandeEnviado(qtd)
-                // Lote salvo: avança o código pro próximo (01 -> 02...). Pesagem usa código aleatório, nao mexe no contador.
-                if (tipo != "pesagem") {
-                    Lote.usado(this, codigoLote)
-                    b.etCodigo.setText(Lote.proximo(this))
+                Sync.Envio.GUARDADO -> {
+                    b.tvStatus.text = "GUARDADO NO TABLET. VAI ENVIAR SOZINHO QUANDO TIVER INTERNET"
+                    avisoGrandeGuardado(qtd)
                 }
-            } else {
-                toast("Falha ao enviar. O lote continua salvo, tente de novo.")
             }
         }
     }
@@ -1315,6 +1330,24 @@ class PesagemActivity : AppCompatActivity() {
         d.show()
         beep()
         tv.postDelayed({ if (d.isShowing && !isFinishing) d.dismiss() }, 2500)
+    }
+
+    // v9.34: sem internet o lote fica guardado no aparelho e vai sozinho depois
+    private fun avisoGrandeGuardado(qtd: Int) {
+        val tv = android.widget.TextView(this).apply {
+            text = "✔\nGUARDADO NO TABLET\n$qtd ANIMAIS\n\nSEM INTERNET AGORA.\nVAI ENVIAR SOZINHO\nQUANDO TIVER INTERNET"
+            textSize = 28f
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setTextColor(android.graphics.Color.WHITE)
+            gravity = android.view.Gravity.CENTER
+            setBackgroundColor(android.graphics.Color.parseColor("#EF6C00"))
+            setPadding(40, 80, 40, 80)
+        }
+        val d = AlertDialog.Builder(this).setView(tv).create()
+        tv.setOnClickListener { d.dismiss() }
+        d.show()
+        beep()
+        tv.postDelayed({ if (d.isShowing && !isFinishing) d.dismiss() }, 4000)
     }
 
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()

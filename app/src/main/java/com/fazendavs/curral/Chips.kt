@@ -86,6 +86,9 @@ object Chips {
             // Tira os que ja deram SAIDA (nao contam mais no rebanho)
             try { novos.removeAll(Sync.chipsSaidaSync(ctx)) } catch (_: Exception) { }
 
+            // Lotes ainda guardados no aparelho (sem internet): a saida deles ja tira o chip, a entrada ja poe
+            Fila.aplicarNosChips(ctx, novos)
+
             if (novos.isNotEmpty()) {
                 prefs.edit().putString("chipsCache", novos.joinToString(",")).apply()
                 aoTerminar?.invoke(novos)

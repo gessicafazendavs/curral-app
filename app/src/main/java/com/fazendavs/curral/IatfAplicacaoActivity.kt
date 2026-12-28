@@ -308,9 +308,10 @@ class IatfAplicacaoActivity : AppCompatActivity() {
 
         b.btnSalvar.isEnabled = false
         b.tvStatus.text = "ENVIANDO..."
-        Sync.enviarManejo(this, body) { ok ->
+        Sync.enviarOuGuardar(this, body) { r ->
+            if (isFinishing || isDestroyed) return@enviarOuGuardar
             b.btnSalvar.isEnabled = true
-            if (ok) {
+            if (r != Sync.Envio.ERRO) {
                 IatfStore.registrar(this, lote, tipo, dataYmd)  // cache local
                 val qtd = total
                 horaInicioMs = 0L   // zera pro proximo lote
@@ -318,12 +319,18 @@ class IatfAplicacaoActivity : AppCompatActivity() {
                 limparRascunho()
                 b.etLote.setText("")
                 val faz = Sync.fazenda(this)
-                b.tvStatus.text = "ENVIADO • FAZENDA: $faz"
-                Aviso.grande(this, "✔\nENVIADO E SALVO\n$qtd ANIMAIS\nFAZENDA: $faz")
+                if (r == Sync.Envio.ENVIADO) {
+                    b.tvStatus.text = "ENVIADO • FAZENDA: $faz"
+                    Aviso.grande(this, "✔\nENVIADO E SALVO\n$qtd ANIMAIS\nFAZENDA: $faz")
+                } else {
+                    // v9.34: sem internet fica guardado no aparelho e vai sozinho depois
+                    b.tvStatus.text = "GUARDADO NO TABLET. VAI ENVIAR SOZINHO"
+                    Aviso.grande(this, "✔\nGUARDADO NO TABLET\n$qtd ANIMAIS\nVAI ENVIAR SOZINHO\nQUANDO TIVER INTERNET")
+                }
                 beep()
             } else {
-                b.tvStatus.text = "FALHA AO ENVIAR"
-                toast("FALHA AO ENVIAR. A LISTA CONTINUA SALVA, TENTE DE NOVO.")
+                b.tvStatus.text = "NÃO CONSEGUI GUARDAR"
+                toast("NÃO CONSEGUI GUARDAR. A LISTA CONTINUA NA TELA, TENTE DE NOVO.")
             }
         }
     }

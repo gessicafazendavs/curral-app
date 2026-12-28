@@ -319,22 +319,29 @@ class NascimentoActivity : AppCompatActivity() {
 
         b.btnSalvar.isEnabled = false
         b.tvStatus.text = "ENVIANDO LOTE..."
-        Sync.enviarManejo(this, body) { ok ->
+        Sync.enviarOuGuardar(this, body) { r ->
+            if (isFinishing || isDestroyed) return@enviarOuGuardar
             b.btnSalvar.isEnabled = true
-            if (ok) {
+            if (r != Sync.Envio.ERRO) {
                 // Os filhos viram cadastrados JA no aparelho (nao podem virar nascimento/entrada de novo)
                 Chips.adicionarLocal(this, filhos)
                 chipsCadastrados.addAll(filhos)
                 val qtd = nascimentos.size
                 nascimentos.clear(); adapter.notifyDataSetChanged(); atualizarContador()
                 Lote.usado(this, codigoLote)
-                b.tvStatus.text = "ENVIADO E SALVO"
-                Aviso.grande(this, "✔\nENVIADO E SALVO\n$qtd NASCIMENTOS")
+                if (r == Sync.Envio.ENVIADO) {
+                    b.tvStatus.text = "ENVIADO E SALVO"
+                    Aviso.grande(this, "✔\nENVIADO E SALVO\n$qtd NASCIMENTOS")
+                } else {
+                    // v9.34: sem internet o lote fica guardado no aparelho e vai sozinho depois
+                    b.tvStatus.text = "GUARDADO NO TABLET. VAI ENVIAR SOZINHO"
+                    Aviso.grande(this, "✔\nGUARDADO NO TABLET\n$qtd NASCIMENTOS\nVAI ENVIAR SOZINHO\nQUANDO TIVER INTERNET")
+                }
                 beep()
-                b.root.postDelayed({ if (!isFinishing) finish() }, 1900)  // fecha a tela
+                b.root.postDelayed({ if (!isFinishing) finish() }, if (r == Sync.Envio.ENVIADO) 1900L else 3200L)  // fecha a tela
             } else {
-                b.tvStatus.text = "FALHA AO ENVIAR"
-                toast("Falha ao enviar. O lote continua salvo, tente de novo.")
+                b.tvStatus.text = "NÃO CONSEGUI GUARDAR"
+                toast("Não consegui guardar o lote. Ele continua na tela, tente de novo.")
             }
         }
     }

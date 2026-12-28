@@ -18,6 +18,8 @@ class LoginActivity : AppCompatActivity() {
         // Checa atualizacao JA na tela de login (seguranca anti-trava:
         // mesmo sem logar, o app consegue se atualizar)
         Updater.check(this)
+        // v9.34: lotes guardados sem internet comecam a ser mandados assim que o aplicativo abre (nao precisa logar)
+        Fila.iniciar(this)
         // Se ja esta logado, entra direto
         if (Session.logado(this)) {
             irParaApp()

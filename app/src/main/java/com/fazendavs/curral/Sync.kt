@@ -2,6 +2,8 @@ package com.fazendavs.curral
 
 import android.app.Activity
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -27,21 +29,59 @@ object Sync {
         (ctx as? Activity)?.runOnUiThread(run) ?: run()
     }
 
-    /** Manda um manejo pro servidor. cb(ok) na thread da tela. */
+    /**
+     * v9.34: nao manda mais direto. Guarda o lote no aparelho e tenta mandar; cb(true) quando o lote esta em seguranca
+     * (enviado ou guardado pra ir sozinho depois), cb(false) so se nao conseguiu nem guardar.
+     */
     fun enviarManejo(ctx: Context, body: JSONObject, cb: (Boolean) -> Unit) {
+        enviarOuGuardar(ctx, body) { r -> cb(r != Envio.ERRO) }
+    }
+
+    class Resposta(val ok: Boolean, val erro: String)
+
+    /** Manda um manejo pro servidor AGORA e espera a resposta. Chamar de dentro de uma thread (quem usa e a Fila). */
+    fun postarManejo(ctx: Context, body: JSONObject): Resposta {
         try { body.put("fazenda", fazenda(ctx)) } catch (_: Exception) {}
+        var conn: HttpURLConnection? = null
+        return try {
+            conn = (URL(baseUrl(ctx) + "/manejo").openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"; connectTimeout = 10000; readTimeout = 25000; doOutput = true
+                setRequestProperty("Content-Type", "application/json")
+                setRequestProperty("Authorization", "Bearer " + token(ctx))
+            }
+            conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            val code = conn.responseCode
+            if (code in 200..299) Resposta(true, "") else Resposta(false, "O SERVIDOR RECUSOU ($code)")
+        } catch (e: Exception) {
+            Resposta(false, "SEM INTERNET")
+        } finally {
+            try { conn?.disconnect() } catch (_: Exception) {}
+        }
+    }
+
+    enum class Envio { ENVIADO, GUARDADO, ERRO }
+
+    /**
+     * Guarda o lote no aparelho e tenta mandar na hora.
+     * aoGuardar roda assim que o lote esta guardado (a tela ja pode limpar a lista: nao depende mais da internet).
+     * cb, na thread da tela: ENVIADO = o servidor confirmou; GUARDADO = ficou no aparelho e vai sozinho quando tiver
+     * internet; ERRO = nao conseguiu nem guardar (a lista continua na tela).
+     */
+    fun enviarOuGuardar(ctx: Context, body: JSONObject, aoGuardar: (() -> Unit)? = null, cb: (Envio) -> Unit) {
+        try { body.put("fazenda", fazenda(ctx)) } catch (_: Exception) {}
+        val app = ctx.applicationContext
+        val h = Handler(Looper.getMainLooper())
+        val id = Fila.guardar(app, body)
+        if (id.isBlank()) { h.post { cb(Envio.ERRO) }; return }
+        try { aoGuardar?.invoke() } catch (_: Exception) {}
+        Fila.iniciar(app)
+        val respondeu = java.util.concurrent.atomic.AtomicBoolean(false)
+        // Nao segura a tela: se em 8 segundos o servidor nao confirmou, o lote ja esta guardado e continua tentando sozinho
+        h.postDelayed({ if (respondeu.compareAndSet(false, true)) cb(Envio.GUARDADO) }, 8000)
         Thread {
-            val ok = try {
-                val conn = (URL(baseUrl(ctx) + "/manejo")
-                    .openConnection() as HttpURLConnection).apply {
-                    requestMethod = "POST"; connectTimeout = 15000; readTimeout = 15000; doOutput = true
-                    setRequestProperty("Content-Type", "application/json")
-                    setRequestProperty("Authorization", "Bearer " + token(ctx))
-                }
-                conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
-                val code = conn.responseCode; conn.disconnect(); code in 200..299
-            } catch (e: Exception) { false }
-            uiThread(ctx) { cb(ok) }
+            try { Fila.enviarPendentesAgora(app, true) } catch (_: Exception) {}
+            val foi = try { !Fila.tem(app, id) } catch (_: Exception) { false }
+            h.post { if (respondeu.compareAndSet(false, true)) cb(if (foi) Envio.ENVIADO else Envio.GUARDADO) }
         }.start()
     }
 
@@ -134,6 +174,7 @@ object Sync {
                     val resp = conn.inputStream.bufferedReader().use { it.readText() }
                     val o = JSONObject(resp)
                     IatfStore.substituirDoServidor(ctx, o.optJSONObject("iatf"))
+                    Fila.aplicarNoIatf(ctx)   // o que ainda esta guardado pra enviar continua valendo no aparelho
                     val arr = o.optJSONArray("alertas")
                     if (arr != null) {
                         val l = ArrayList<String>()

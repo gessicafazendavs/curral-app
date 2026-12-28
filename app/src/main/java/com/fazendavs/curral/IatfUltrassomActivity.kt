@@ -300,14 +300,17 @@ class IatfUltrassomActivity : AppCompatActivity() {
 
         b.btnSalvar.isEnabled = false
         b.tvStatus.text = "ENVIANDO ULTRASSOM..."
-        Sync.enviarManejo(this, body) { ok ->
+        Sync.enviarOuGuardar(this, body) { r ->
+            if (isFinishing || isDestroyed) return@enviarOuGuardar
             b.btnSalvar.isEnabled = true
-            if (ok) {
+            if (r != Sync.Envio.ERRO) {
                 IatfStore.registrar(this, lote, "iatf_ultrassom", dataYmd)  // cache local
+                // v9.34: sem internet fica guardado no aparelho e vai sozinho depois
+                if (r == Sync.Envio.GUARDADO) toast("GUARDADO NO TABLET. VAI ENVIAR SOZINHO QUANDO TIVER INTERNET.")
                 mostrarResumoEFinalizar(lote, total, prenhas, vazias)
             } else {
-                b.tvStatus.text = "FALHA AO ENVIAR"
-                toast("FALHA AO ENVIAR. A LISTA CONTINUA SALVA, TENTE DE NOVO.")
+                b.tvStatus.text = "NÃO CONSEGUI GUARDAR"
+                toast("NÃO CONSEGUI GUARDAR. A LISTA CONTINUA NA TELA, TENTE DE NOVO.")
             }
         }
     }

@@ -52,6 +52,10 @@ class MainActivity : AppCompatActivity() {
             b.tvVersao.text = "v" + packageManager.getPackageInfo(packageName, 0).versionName
         } catch (_: Exception) {}
 
+        // v9.34: lotes guardados no aparelho esperando internet
+        Fila.iniciar(this)
+        b.tvFila.setOnClickListener { mostrarFila() }
+
         // Ao abrir, verifica se tem versao nova do app
         Updater.check(this)
 
@@ -59,6 +63,55 @@ class MainActivity : AppCompatActivity() {
         Chips.atualizar(this)
         // Puxa tambem os cadastros (comprador / raca) feitos no painel do Curral
         Cadastros.atualizar(this)
+    }
+
+    // ---------- lotes guardados esperando internet (v9.34) ----------
+    private val ouvinteFila: () -> Unit = { atualizarFila() }
+
+    override fun onResume() {
+        super.onResume()
+        if (!::b.isInitialized) return
+        Fila.ouvir(ouvinteFila)
+        atualizarFila()
+        if (Fila.quantos(this) > 0) Fila.enviarPendentes(this) { atualizarFila() }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        Fila.parar(ouvinteFila)
+    }
+
+    private fun atualizarFila() {
+        if (!::b.isInitialized || isFinishing) return
+        val n = Fila.quantos(this)
+        if (n == 0) { b.tvFila.visibility = android.view.View.GONE; return }
+        b.tvFila.text = (if (n == 1) "1 LOTE GUARDADO NO TABLET" else "$n LOTES GUARDADOS NO TABLET") +
+            "\nESPERANDO INTERNET PARA ENVIAR  •  TOQUE AQUI"
+        b.tvFila.visibility = android.view.View.VISIBLE
+    }
+
+    private fun mostrarFila() {
+        val linhas = Fila.resumo(this)
+        if (linhas.isEmpty()) { atualizarFila(); return }
+        val erro = Fila.ultimoErro
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("GUARDADOS NO TABLET")
+            .setMessage(linhas.joinToString("\n") + "\n\nELES VÃO SOZINHOS QUANDO TIVER INTERNET." +
+                (if (erro.isNotBlank()) "\n\nÚLTIMA TENTATIVA: $erro" else ""))
+            .setPositiveButton("ENVIAR AGORA") { _, _ ->
+                android.widget.Toast.makeText(this, "ENVIANDO...", android.widget.Toast.LENGTH_SHORT).show()
+                Fila.enviarPendentes(this) { faltam ->
+                    if (isFinishing) return@enviarPendentes
+                    atualizarFila()
+                    android.widget.Toast.makeText(
+                        this,
+                        if (faltam == 0) "TUDO ENVIADO ✓" else "AINDA NÃO FOI: " + Fila.ultimoErro.ifBlank { "SEM INTERNET" },
+                        android.widget.Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+            .setNegativeButton("FECHAR", null)
+            .show()
     }
 
     private fun pesagem(titulo: String, tipo: String, motivo: String = "") {
