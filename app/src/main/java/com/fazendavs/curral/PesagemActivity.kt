@@ -1465,6 +1465,15 @@ class PesagemActivity : AppCompatActivity() {
             b.tvArrobaResumo.visibility = android.view.View.VISIBLE
             b.tvArrobaResumo.text = "TOTAL: ${fmtArroba(total / kgPorArroba)} @   •   MÉDIA: ${fmtArroba(media / kgPorArroba)} @"
         }
+        // v9.39 SAIDA: MAIOR PESO e MENOR PESO do lote (a mais pesada e a mais leve entre os animais ja gravados na lista),
+        // ao lado do total e da media. Muda sozinho a cada animal gravado, apagado ou com o peso corrigido.
+        if (tipo == "saida") {
+            val (maior, menor) = ResumoPeso.maiorMenor(animais.map { it.peso })
+            b.tvMaiorPeso.visibility = android.view.View.VISIBLE
+            b.tvMenorPeso.visibility = android.view.View.VISIBLE
+            b.tvMaiorPeso.text = "MAIOR PESO: ${fmtKg(maior)} kg"
+            b.tvMenorPeso.text = "MENOR PESO: ${fmtKg(menor)} kg"
+        }
     }
 
     private val kgPorArroba = 30.0
