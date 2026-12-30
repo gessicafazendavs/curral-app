@@ -124,7 +124,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun escolherMotivoEntrada() {
-        val opcoes = arrayOf("COMPRA", "NASCIMENTO", "OUTROS")
+        // v9.40: NASCIMENTO COM FOTO (sem bastao: no lugar do chip lido vai a foto do chip, pra conferir no computador)
+        val opcoes = arrayOf("COMPRA", "NASCIMENTO", "NASCIMENTO COM FOTO", "OUTROS")
         val dp = resources.displayMetrics.density
         val verde = androidx.core.content.ContextCompat.getColor(this, R.color.verde)
         val ll = android.widget.LinearLayout(this)
@@ -150,8 +151,11 @@ class MainActivity : AppCompatActivity() {
             btn.layoutParams = lp
             btn.setOnClickListener {
                 dialog.dismiss()
-                if (i == 1) startActivity(Intent(this, NascimentoActivity::class.java))
-                else pesagem("ENTRADA", "entrada", opcoes[i])
+                when (opcoes[i]) {
+                    "NASCIMENTO" -> startActivity(Intent(this, NascimentoActivity::class.java))
+                    "NASCIMENTO COM FOTO" -> startActivity(Intent(this, NascimentoFotoActivity::class.java))
+                    else -> pesagem("ENTRADA", "entrada", opcoes[i])
+                }
             }
             ll.addView(btn)
         }

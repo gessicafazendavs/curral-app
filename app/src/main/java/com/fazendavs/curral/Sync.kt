@@ -39,13 +39,16 @@ object Sync {
 
     class Resposta(val ok: Boolean, val erro: String, val codigo: String = "")
 
-    /** Manda um manejo pro servidor AGORA e espera a resposta. Chamar de dentro de uma thread (quem usa e a Fila). */
-    fun postarManejo(ctx: Context, body: JSONObject): Resposta {
+    /**
+     * Manda um manejo pro servidor AGORA e espera a resposta. Chamar de dentro de uma thread (quem usa e a Fila).
+     * esperaMs: quanto tempo espera a resposta (v9.40: o envio com foto e maior e espera mais; os outros continuam com 25 segundos).
+     */
+    fun postarManejo(ctx: Context, body: JSONObject, esperaMs: Int = 25000): Resposta {
         try { body.put("fazenda", fazenda(ctx)) } catch (_: Exception) {}
         var conn: HttpURLConnection? = null
         return try {
             conn = (URL(baseUrl(ctx) + "/manejo").openConnection() as HttpURLConnection).apply {
-                requestMethod = "POST"; connectTimeout = 10000; readTimeout = 25000; doOutput = true
+                requestMethod = "POST"; connectTimeout = 10000; readTimeout = esperaMs; doOutput = true
                 setRequestProperty("Content-Type", "application/json")
                 setRequestProperty("Authorization", "Bearer " + token(ctx))
             }

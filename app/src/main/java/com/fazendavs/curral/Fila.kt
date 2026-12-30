@@ -119,18 +119,24 @@ object Fila {
     fun enviarPendentesAgora(app: Context, reagendar: Boolean): Int {
         synchronized(travaEnvio) {
             var mudou = false
+            // v9.40: o NASCIMENTO COM FOTO e um envio grande (leva as fotos). Se ele nao for (sinal fraco), NAO segura os outros
+            // lotes: os envios com foto ficam pra proxima tentativa e os outros lotes seguem, em ordem, como sempre.
+            var fotoFalhou = false
             while (true) {
-                val item = pendentes(app).firstOrNull() ?: break
+                val item = pendentes(app).firstOrNull { !(fotoFalhou && it.optJSONObject("corpo")?.optString("tipo") == FotoNasc.TIPO) } ?: break
                 val corpo = item.optJSONObject("corpo")
                 if (corpo == null) { remover(app, item.optString("id")); mudou = true; continue }   // item vazio: nada a mandar
-                val r = Sync.postarManejo(app, corpo)
+                val comFoto = corpo.optString("tipo") == FotoNasc.TIPO
+                val r = if (comFoto) Sync.postarManejo(app, FotoNasc.corpoComFotos(app, corpo), 90000) else Sync.postarManejo(app, corpo)
                 if (r.ok) {
                     if (r.codigo.isNotBlank()) codigos[item.optString("id")] = r.codigo
+                    if (comFoto) FotoNasc.aoEnviar(app, item.optString("id"), corpo)
                     remover(app, item.optString("id"))
                     ultimoErro = ""
                     mudou = true
                 } else {
                     ultimoErro = r.erro
+                    if (comFoto) { fotoFalhou = true; continue }
                     break
                 }
             }
@@ -234,7 +240,7 @@ object Fila {
     fun resumo(ctx: Context): List<String> {
         val nomes = mapOf(
             "entrada" to "ENTRADA", "saida" to "SAÍDA", "pesagem" to "PESAGEM DE ROTINA", "contagem" to "CONTAGEM GERAL (INDEA)",
-            "contagemsimples" to "CONTAGEM SIMPLES", "nascimento" to "NASCIMENTO", "iatf_implante" to "IATF IMPLANTE",
+            "contagemsimples" to "CONTAGEM SIMPLES", "nascimento" to "NASCIMENTO", FotoNasc.TIPO to "NASCIMENTO COM FOTO", "iatf_implante" to "IATF IMPLANTE",
             "iatf_hormonio" to "IATF HORMÔNIO", "iatf_inseminacao" to "IATF INSEMINAÇÃO", "iatf_ultrassom" to "IATF ULTRASSOM"
         )
         return pendentes(ctx).map { item ->

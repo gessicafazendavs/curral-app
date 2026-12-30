@@ -1,0 +1,291 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/cinza"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="12dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Nascimento com foto"
+                android:textSize="18sp"
+                android:textStyle="bold"
+                android:textColor="@color/verdeEscuro" />
+
+            <Button
+                android:id="@+id/btnConfig"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="⚙" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/tvStatus"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="SEM BASTÃO: BATA A FOTO DO CHIP"
+            android:textSize="15sp"
+            android:textStyle="bold"
+            android:textColor="@color/verdeEscuro" />
+
+        <TextView
+            android:id="@+id/tvEnvios"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:padding="12dp"
+            android:gravity="center"
+            android:background="#546E7A"
+            android:textColor="#FFFFFF"
+            android:textSize="15sp"
+            android:textStyle="bold"
+            android:text="ESPERANDO SINAL: 0  •  ENVIADOS: 0" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginTop="10dp"
+            android:gravity="center_vertical">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Data: "
+                android:textSize="16sp"
+                android:textStyle="bold" />
+
+            <Button
+                android:id="@+id/btnData"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="00/00/0000"
+                android:textSize="16sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginTop="6dp"
+            android:gravity="center_vertical">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Código: "
+                android:textSize="16sp"
+                android:textStyle="bold" />
+
+            <EditText
+                android:id="@+id/etCodigo"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:inputType="number"
+                android:textSize="16sp" />
+        </LinearLayout>
+
+        <Button
+            android:id="@+id/btnRaca"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="RAÇA: —"
+            android:textSize="15sp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="Chip da MÃE (opcional)"
+            android:textStyle="bold" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+
+            <Button
+                android:id="@+id/btnFotoMae"
+                android:layout_width="0dp"
+                android:layout_height="56dp"
+                android:layout_weight="1"
+                android:text="📷 FOTO DO CHIP DA MÃE"
+                android:textSize="15sp"
+                android:textColor="#FFFFFF"
+                android:backgroundTint="#546E7A" />
+
+            <ImageView
+                android:id="@+id/ivFotoMae"
+                android:layout_width="72dp"
+                android:layout_height="56dp"
+                android:layout_marginStart="6dp"
+                android:scaleType="centerCrop"
+                android:background="#CFD8DC"
+                android:contentDescription="Foto do chip da mãe"
+                android:visibility="gone" />
+
+            <Button
+                android:id="@+id/btnTirarMae"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:text="✕"
+                android:textColor="@color/vermelho"
+                android:background="@android:color/transparent"
+                android:visibility="gone" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:text="Chip do FILHO (novo)"
+            android:textStyle="bold" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+
+            <Button
+                android:id="@+id/btnFotoFilho"
+                android:layout_width="0dp"
+                android:layout_height="64dp"
+                android:layout_weight="1"
+                android:text="📷 FOTO DO CHIP DO BEZERRO"
+                android:textSize="16sp"
+                android:textColor="#FFFFFF"
+                android:backgroundTint="@color/vermelho" />
+
+            <ImageView
+                android:id="@+id/ivFotoFilho"
+                android:layout_width="84dp"
+                android:layout_height="64dp"
+                android:layout_marginStart="6dp"
+                android:scaleType="centerCrop"
+                android:background="#CFD8DC"
+                android:contentDescription="Foto do chip do bezerro"
+                android:visibility="gone" />
+
+            <Button
+                android:id="@+id/btnTirarFilho"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:text="✕"
+                android:textColor="@color/vermelho"
+                android:background="@android:color/transparent"
+                android:visibility="gone" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:text="Peso do bezerro (kg)"
+            android:textStyle="bold" />
+
+        <EditText
+            android:id="@+id/etPeso"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="digite o peso"
+            android:inputType="numberDecimal"
+            android:textSize="17sp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:text="Sexo"
+            android:textStyle="bold" />
+
+        <RadioGroup
+            android:id="@+id/rgSexo"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <RadioButton
+                android:id="@+id/rbMacho"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Macho"
+                android:textSize="17sp" />
+
+            <RadioButton
+                android:id="@+id/rbFemea"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Fêmea"
+                android:textSize="17sp" />
+        </RadioGroup>
+
+        <Button
+            android:id="@+id/btnConfirmar"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:layout_marginTop="14dp"
+            android:text="OK — ADICIONAR AO LOTE"
+            android:textSize="16sp"
+            android:backgroundTint="#546E7A"
+            android:textColor="#FFFFFF" />
+
+        <Button
+            android:id="@+id/btnSalvar"
+            android:layout_width="match_parent"
+            android:layout_height="60dp"
+            android:layout_marginTop="8dp"
+            android:text="SALVAR LOTE E FECHAR"
+            android:textSize="18sp"
+            android:backgroundTint="@color/verde"
+            android:textColor="#FFFFFF" />
+
+        <TextView
+            android:id="@+id/tvContador"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="NASCIMENTOS: 0"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:textColor="@color/verdeEscuro" />
+
+        <TextView
+            android:id="@+id/tvPesoResumo"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:text="PESO TOTAL: 0 kg   •   MÉDIO: 0 kg"
+            android:textSize="15sp"
+            android:textStyle="bold"
+            android:textColor="@color/verdeEscuro" />
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/rvNascimentos"
+            android:layout_width="match_parent"
+            android:layout_height="220dp"
+            android:layout_marginTop="6dp"
+            android:background="#FFFFFF" />
+
+    </LinearLayout>
+</ScrollView>
